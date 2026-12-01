@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Check, Clock, MapPin, Music2, Repeat2, Sparkles, Users, X } from "lucide-react";
 import { useApp } from "./providers";
 import { Avatar, Badge, Button, Card, Field, Modal, cn, inputCls, toast } from "./ui";
-import { cancelSwap, requestSwap, respondAttendance } from "@/lib/actions";
+import { cancelSwap, requestSwap, respondAttendance } from "@/backend/actions";
 import { formatDateLong, formatDateTimeLocal, relativeDay, todayISO } from "@/lib/dates";
 import { slotsForService, sortServices, swapCandidates } from "@/lib/scheduling";
 import type { Assignment, AttendanceStatus, Ministry, Service } from "@/lib/types";

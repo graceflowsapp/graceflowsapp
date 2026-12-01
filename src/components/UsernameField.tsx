@@ -2,7 +2,7 @@
 
 import { Check, Circle } from "lucide-react";
 import { Field, cn, inputCls } from "./ui";
-import { USERNAME_MAX, normalizeUsername, usernameChecks } from "@/lib/username";
+import { USERNAME_MAX, normalizeUsername, usernameChecks } from "@/backend/username";
 import { tr } from "@/lib/i18n";
 
 /** Username input (lowercased as you type) with a live checklist of the rules. */

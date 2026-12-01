@@ -5,7 +5,7 @@ import { CalendarOff, Moon } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { Badge, Card, Empty, Field, Toggle, cn, inputCls, toast } from "@/components/ui";
 import { ServiceLabel } from "@/components/duty";
-import { respondAttendance, updateProfile } from "@/lib/actions";
+import { respondAttendance, updateProfile } from "@/backend/actions";
 import { formatDateLong, formatDateShort, toISODate, todayISO } from "@/lib/dates";
 import { isAvailableNow, isAvailableOn, isPositionOn, positionKey, rolesFor } from "@/lib/scheduling";
 import type { Service } from "@/lib/types";

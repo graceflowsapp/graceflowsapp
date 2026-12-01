@@ -13,9 +13,9 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { firestore, isFirebaseConfigured } from "./firebase";
-import type { CollectionName } from "./types";
+import type { CollectionName } from "@/lib/types";
 import { buildSeed } from "./seed";
-import { tr } from "./i18n";
+import { tr } from "@/lib/i18n";
 
 type Doc = { id: string } & Record<string, unknown>;
 export type Filter = { field: string; value: unknown };

@@ -6,7 +6,7 @@ import { CalendarCheck, HandHeart, Moon, Repeat2 } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { Avatar, Badge, Button, Card, Empty, SectionTitle, toast } from "@/components/ui";
 import { DutyCard, useMyDuties } from "@/components/duty";
-import { acceptSwap, rejectSwap, takeSubstitute } from "@/lib/actions";
+import { acceptSwap, rejectSwap, takeSubstitute } from "@/backend/actions";
 import { formatDateLong, formatDateShort, todayISO } from "@/lib/dates";
 import { canFill, findConflicts, isAvailableNow, statsFor } from "@/lib/scheduling";
 import { ask, celebrate, haptic } from "@/lib/feedback";

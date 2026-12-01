@@ -47,7 +47,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT + INSTALL_BOOT_SCRIPT }} />
       </head>
-      <body className={`${jakarta.variable} antialiased`}>
+      {/* suppressHydrationWarning: extensions like Grammarly add attributes to <body> before React loads */}
+      <body className={`${jakarta.variable} antialiased`} suppressHydrationWarning>
         <AppProvider>
           <LangRoot>
             {children}

@@ -7,8 +7,8 @@ import { useApp } from "@/components/providers";
 import { confirmLogout } from "@/lib/feedback";
 import { Button, Card, Field, cn, inputCls, toast } from "@/components/ui";
 import { Logo } from "@/components/AppShell";
-import { createChurch, joinChurch } from "@/lib/tenancy";
-import { displayLogin } from "@/lib/username";
+import { createChurch, joinChurch } from "@/backend/tenancy";
+import { displayLogin } from "@/backend/username";
 import { tr } from "@/lib/i18n";
 
 const PENDING_CODE_KEY = "graceflow-pending-invite";

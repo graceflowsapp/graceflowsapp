@@ -6,8 +6,8 @@ import { GoogleIcon } from "./GoogleIcon";
 import { useApp } from "./providers";
 import { Button, Card, Field, SectionTitle, inputCls, toast } from "./ui";
 import { UsernameField } from "./UsernameField";
-import { firebaseAuth } from "@/lib/firebase";
-import { addUsername, authErrorMessage, changePassword, changeUsername, connectEmail, googleEmail, hasPassword, isPlaceholderEmail, linkGoogle, unlinkGoogle, usernameError, usesGoogle } from "@/lib/username";
+import { currentUser } from "@/backend/session";
+import { addUsername, authErrorMessage, changePassword, changeUsername, connectEmail, googleEmail, hasPassword, isPlaceholderEmail, linkGoogle, unlinkGoogle, usernameError, usesGoogle } from "@/backend/username";
 import { ask, celebrate } from "@/lib/feedback";
 import { tr } from "@/lib/i18n";
 
@@ -26,7 +26,7 @@ export function AccountLoginSettings({ bare = false }: { bare?: boolean } = {}) 
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleError, setGoogleError] = useState("");
   if (demo || !account) return null;
-  const user = firebaseAuth().currentUser;
+  const user = currentUser();
   if (!user) return null;
   const usernameOnly = isPlaceholderEmail(user.email);
   // username-only accounts connect an email; email + password accounts can change theirs (Google: managed by Google)
@@ -197,7 +197,7 @@ function AddUsernameForm({ needsPassword, onDone }: { needsPassword: boolean; on
       className="mt-4"
       onSubmit={async (e) => {
         e.preventDefault();
-        const user = firebaseAuth().currentUser;
+        const user = currentUser();
         if (!user || !account) return;
         setBusy(true);
         setError("");
@@ -243,7 +243,7 @@ function ConnectEmailForm({ changing, onDone }: { changing: boolean; onDone: () 
       className="mt-4"
       onSubmit={async (e) => {
         e.preventDefault();
-        const user = firebaseAuth().currentUser;
+        const user = currentUser();
         if (!user || !account) return;
         setBusy(true);
         setError("");
@@ -332,7 +332,7 @@ function ChangeUsernameForm({ current, onDone }: { current: string; onDone: () =
       className="mt-4"
       onSubmit={async (e) => {
         e.preventDefault();
-        const user = firebaseAuth().currentUser;
+        const user = currentUser();
         if (!user || !account) return;
         setBusy(true);
         setError("");
@@ -375,7 +375,7 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
       className="mt-4"
       onSubmit={async (e) => {
         e.preventDefault();
-        const user = firebaseAuth().currentUser;
+        const user = currentUser();
         if (!user) return;
         setBusy(true);
         setError("");

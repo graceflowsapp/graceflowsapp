@@ -10,7 +10,7 @@ import { ArrowLeft, ChevronRight, Pencil, Plus, Trash2, UserX, Users } from "luc
 import { useApp } from "./providers";
 import { Avatar, Badge, Button, Modal, cn, inputCls, toast } from "./ui";
 import { PersonPicker } from "./PersonPicker";
-import { assignSlot, saveGroups } from "@/lib/actions";
+import { assignSlot, saveGroups } from "@/backend/actions";
 import { ask, celebrate, haptic } from "@/lib/feedback";
 import { formatDateLong } from "@/lib/dates";
 import { assignmentId, availabilityNotes, canFill, declinedService, findConflicts, isActive, isAvailableForService, type AvailabilityNote } from "@/lib/scheduling";

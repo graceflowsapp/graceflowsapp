@@ -1,18 +1,26 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { GoogleAuthProvider, onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from "firebase/auth";
-import { isPlaceholderEmail, registerWithUsername, resolveLoginEmails, syncLoginEmail, usernameFromPlaceholder } from "@/lib/username";
-import { firebaseAuth, isFirebaseConfigured } from "@/lib/firebase";
-import { raw, setChurchScope, store } from "@/lib/store";
-import { nowISO } from "@/lib/dates";
-import { sortServices } from "@/lib/scheduling";
+import {
+  createDemoAccount as createDemoAccountDoc,
+  dropChurches,
+  isFirebaseConfigured,
+  registerWithUsername,
+  setChurchScope,
+  setDemoUser,
+  signInWithGoogle,
+  signInWithIdentifier,
+  signOutUser,
+  subscribeAccount,
+  subscribeChurch,
+  subscribeChurchData,
+  watchAuth,
+} from "@/backend/session";
 import { setChurchAccent } from "@/lib/theme";
-import { switchChurch as switchChurchAction } from "@/lib/tenancy";
+import { switchChurch as switchChurchAction } from "@/backend/tenancy";
 import type { Account, AppNotification, Assignment, Church, Ministry, Service, UserProfile } from "@/lib/types";
-import { tr } from "@/lib/i18n";
 
-const DEMO_USER_KEY = "graceflow-demo-user";
+
 
 interface AppState {
   ready: boolean;
@@ -43,23 +51,6 @@ interface AppState {
 
 const Ctx = createContext<AppState | null>(null);
 
-async function ensureAccount(user: User, name?: string) {
-  const existing = await raw.get<Account>(`users/${user.uid}`);
-  if (existing) return;
-  const username = usernameFromPlaceholder(user.email);
-  const account: Account = {
-    id: user.uid,
-    // username-only accounts have a placeholder login email that is never shown
-    email: isPlaceholderEmail(user.email) ? "" : (user.email ?? ""),
-    ...(username ? { username } : {}),
-    name: name || user.displayName || username || user.email?.split("@")[0] || tr("Pelayan"),
-    churchIds: [],
-    activeChurchId: null,
-    createdAt: nowISO(),
-  };
-  await raw.set(`users/${user.uid}`, account);
-}
-
 export function AppProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [uid, setUid] = useState<string | null>(null);
@@ -75,29 +66,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
   // --- auth ---
-  useEffect(() => {
-    if (!isFirebaseConfigured) {
-      try {
-        setUid(localStorage.getItem(DEMO_USER_KEY));
-      } catch {
-        /* ignore */
-      }
-      setAuthReady(true);
-      return;
-    }
-    return onAuthStateChanged(firebaseAuth(), async (user) => {
-      if (user) {
-        try {
-          await ensureAccount(user);
-          await syncLoginEmail(user);
-        } catch (e) {
-          console.error("Could not create account", e);
-        }
-      }
-      setUid(user?.uid ?? null);
-      setAuthReady(true);
-    });
-  }, []);
+  useEffect(
+    () =>
+      watchAuth((id) => {
+        setUid(id);
+        setAuthReady(true);
+      }),
+    [],
+  );
 
   // --- global account ---
   useEffect(() => {
@@ -105,7 +81,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setAccount(undefined);
       return;
     }
-    return raw.subscribeDoc<Account>(`users/${uid}`, (a) => setAccount(a));
+    return subscribeAccount(uid, (a) => setAccount(a));
   }, [uid]);
 
   // --- church docs for every church this account belongs to ---
@@ -118,7 +94,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const ids = churchKey.split(",");
     setSettled({ key: churchKey, ids: {} });
     const unsubs = ids.map((id) =>
-      raw.subscribeDoc<Church>(`churches/${id}`, (c) => {
+      subscribeChurch(id, (c) => {
         setChurchMap((m) => {
           const next = { ...m };
           if (c) next[id] = c;
@@ -146,7 +122,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const drop = goneKey.split(",");
     const keep = (account.churchIds ?? []).filter((id) => !drop.includes(id));
     const active = account.activeChurchId && keep.includes(account.activeChurchId) ? account.activeChurchId : keep[0] ?? null;
-    raw.update(`users/${account.id}`, { churchIds: keep, activeChurchId: active }).catch((e) => console.error("Could not clean up churches", e));
+    dropChurches(account.id, keep, active).catch((e) => console.error("Could not clean up churches", e));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goneKey, account?.id]);
 
@@ -162,21 +138,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setNotifications([]);
       return;
     }
-    const unsubs = [
-      store.subscribe<UserProfile>("users", (u) => {
-        setUsers(u.sort((a, b) => a.name.localeCompare(b.name)));
+    return subscribeChurchData(uid, {
+      users: (u) => {
+        setUsers(u);
         setLoadedChurch(activeChurchId);
-      }),
-      store.subscribe<Ministry>("ministries", (m) => setMinistries(m.sort((a, b) => a.order - b.order))),
-      store.subscribe<Service>("services", (s) => setServices(s.sort(sortServices))),
-      store.subscribe<Assignment>("assignments", setAssignments),
-      store.subscribe<AppNotification>(
-        "notifications",
-        (n) => setNotifications(n.sort((a, b) => b.createdAt.localeCompare(a.createdAt))),
-        { field: "userId", value: uid },
-      ),
-    ];
-    return () => unsubs.forEach((u) => u());
+      },
+      ministries: setMinistries,
+      services: setServices,
+      assignments: setAssignments,
+      notifications: setNotifications,
+    });
   }, [uid, activeChurchId]);
 
   const church = activeChurchId ? churchMap[activeChurchId] ?? null : null;
@@ -187,25 +158,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [church?.accent]);
 
   const loginDemo = useCallback((id: string) => {
-    try {
-      localStorage.setItem(DEMO_USER_KEY, id);
-    } catch {
-      /* ignore */
-    }
+    setDemoUser(id);
     setUid(id);
   }, []);
 
   const logout = useCallback(async () => {
-    setChurchScope(null);
-    if (isFirebaseConfigured) await signOut(firebaseAuth());
-    else {
-      try {
-        localStorage.removeItem(DEMO_USER_KEY);
-      } catch {
-        /* ignore */
-      }
-      setUid(null);
-    }
+    await signOutUser();
+    if (!isFirebaseConfigured) setUid(null);
   }, []);
 
   const value = useMemo<AppState>(() => {
@@ -228,38 +187,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (account) await switchChurchAction(account, id);
       },
       async login(identifier, password) {
-        const emails = await resolveLoginEmails(identifier);
-        let lastError: unknown;
-        // a username whose email was just verified may already sign in with the new address
-        for (const email of emails) {
-          try {
-            await signInWithEmailAndPassword(firebaseAuth(), email, password);
-            return;
-          } catch (e) {
-            lastError = e;
-          }
-        }
-        throw lastError;
+        await signInWithIdentifier(identifier, password);
       },
       async registerUsername(name, username, password) {
         await registerWithUsername(name, username, password);
       },
       async loginGoogle() {
-        await signInWithPopup(firebaseAuth(), new GoogleAuthProvider());
+        await signInWithGoogle();
       },
       loginDemo,
       async createDemoAccount(name) {
-        const id = `u-${Math.random().toString(36).slice(2, 10)}`;
-        const acc: Account = {
-          id,
-          name,
-          email: `${name.toLowerCase().replace(/[^a-z]+/g, ".").replace(/^\.|\.$/g, "")}@demo.gia`,
-          churchIds: [],
-          activeChurchId: null,
-          createdAt: nowISO(),
-        };
-        await raw.set(`users/${id}`, acc);
-        loginDemo(id);
+        loginDemo(await createDemoAccountDoc(name));
       },
       logout,
     };

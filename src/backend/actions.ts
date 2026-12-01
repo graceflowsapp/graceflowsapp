@@ -1,9 +1,9 @@
 "use client";
 
 import { store } from "./store";
-import type { AppNotification, Assignment, Ministry, MinistryGroup, Service, UserProfile } from "./types";
-import { formatDateShort, nowISO } from "./dates";
-import { ALL_POSITIONS } from "./scheduling";
+import type { AppNotification, Assignment, Ministry, MinistryGroup, Service, UserProfile } from "@/lib/types";
+import { formatDateShort, nowISO } from "@/lib/dates";
+import { ALL_POSITIONS } from "@/lib/scheduling";
 import { nm, tr, trIn, type Msg } from "@/lib/i18n";
 
 function rid() {

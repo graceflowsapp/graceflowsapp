@@ -1,9 +1,9 @@
 "use client";
 
 import { raw } from "./store";
-import { nowISO } from "./dates";
+import { nowISO } from "@/lib/dates";
 import { DEFAULT_MINISTRIES } from "./seed";
-import type { Account, AppNotification, Church, UserProfile } from "./types";
+import type { Account, AppNotification, Church, UserProfile } from "@/lib/types";
 import { nm, tr, trIn } from "@/lib/i18n";
 
 // No 0/O/1/I so codes are easy to read aloud and type

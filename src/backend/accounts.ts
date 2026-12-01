@@ -5,8 +5,8 @@ import { createUserWithEmailAndPassword, getAuth, signOut } from "firebase/auth"
 import { doc, getFirestore, setDoc } from "firebase/firestore";
 import { firebaseApp, isFirebaseConfigured } from "./firebase";
 import { raw, store } from "./store";
-import { nowISO } from "./dates";
-import type { Account, Assignment, UserProfile } from "./types";
+import { nowISO } from "@/lib/dates";
+import type { Account, Assignment, UserProfile } from "@/lib/types";
 import { normalizeUsername, placeholderEmail, usernameError, type UsernameDoc } from "./username";
 import { tr } from "@/lib/i18n";
 
@@ -118,4 +118,9 @@ export async function deleteAccount(user: UserProfile, assignments: Assignment[]
 async function clearFutureAssignments(user: UserProfile, assignments: Assignment[], today: string, serviceDate: (id: string) => string) {
   const future = assignments.filter((a) => a.userId === user.id && serviceDate(a.serviceId) >= today);
   await Promise.all(future.map((a) => store.remove("assignments", a.id)));
+}
+
+/** Admin → Pelayan → Kelola pelayan: saves a member's profile in the open church. */
+export async function updateMember(id: string, data: Partial<UserProfile>) {
+  await store.update("users", id, data);
 }

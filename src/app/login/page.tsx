@@ -7,11 +7,11 @@ import { HeartHandshake, LayoutGrid, ShieldCheck } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { Button, Card, Field, inputCls } from "@/components/ui";
 import { Logo } from "@/components/AppShell";
-import { DEMO_CHURCHES } from "@/lib/seed";
-import { resetDemoData } from "@/lib/store";
+import { DEMO_CHURCHES } from "@/backend/seed";
+import { resetDemoData } from "@/backend/session";
 import { ask } from "@/lib/feedback";
 import { UsernameField } from "@/components/UsernameField";
-import { authErrorMessage, usernameError } from "@/lib/username";
+import { authErrorMessage, usernameError } from "@/backend/username";
 import { tr } from "@/lib/i18n";
 
 export default function LoginPage() {

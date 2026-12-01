@@ -14,8 +14,8 @@ import { useApp, useCoordinatedMinistries } from "@/components/providers";
 import { Avatar, Badge, Button, Card, Empty, Modal, cn, toast } from "@/components/ui";
 import { PersonPicker } from "@/components/PersonPicker";
 import { PositionsEditor } from "@/components/PositionsEditor";
-import { store } from "@/lib/store";
-import { addToMinistry, removeFromMinistry, setMinistryPositions } from "@/lib/actions";
+import { setMinistryPositionList } from "@/backend/church";
+import { addToMinistry, removeFromMinistry, setMinistryPositions } from "@/backend/actions";
 import { positionsFor } from "@/lib/scheduling";
 import { ask, celebrate } from "@/lib/feedback";
 import { todayISO } from "@/lib/dates";
@@ -121,7 +121,7 @@ function RolesModal({ ministry, onClose }: { ministry: Ministry; onClose: () => 
     if (affected > 0 && !(await ask({ title: tr("Simpan perubahan posisi?"), message: tr("{affected} jadwal mendatang memakai posisi {p} dan tidak akan tampil lagi.", { affected, p: removed.join(", ") }), confirmText: tr("Simpan"), tone: "warning" }))) return;
     setBusy(true);
     try {
-      await store.update("ministries", ministry.id, { positions: finalPositions });
+      await setMinistryPositionList(ministry.id, finalPositions);
       celebrate(tr("Posisi disimpan"));
       toast(tr("Posisi {name} diperbarui", { name: ministry.name }));
       onClose();

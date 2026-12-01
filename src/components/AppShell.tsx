@@ -7,7 +7,7 @@ import { Bell, CalendarDays, Check, Home, LayoutGrid, LogOut, Menu, Plus, Shield
 import { useApp } from "./providers";
 import { Avatar, Button, Empty, Modal, cn } from "./ui";
 import { HelpChatbot } from "./HelpChatbot";
-import { markNotificationsRead } from "@/lib/actions";
+import { markNotificationsRead } from "@/backend/actions";
 import { haptic, confirmLogout } from "@/lib/feedback";
 import { relativeDay } from "@/lib/dates";
 import { showMsg, tr } from "@/lib/i18n";

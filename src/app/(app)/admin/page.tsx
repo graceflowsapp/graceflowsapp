@@ -5,16 +5,16 @@ import { ArrowUpDown, CalendarPlus, Check, ChevronDown, ChevronLeft, ChevronRigh
 import { useApp } from "@/components/providers";
 import { Avatar, Badge, Button, Card, Empty, Field, Modal, SectionTitle, cn, inputCls, toast } from "@/components/ui";
 import { ServiceLabel, serviceLine } from "@/components/duty";
-import { createAccount, deleteAccount, setAccountActive } from "@/lib/accounts";
-import { store } from "@/lib/store";
-import { assignSlot } from "@/lib/actions";
-import { INVITE_DURATIONS, closeInviteCode, inviteIsOpen, inviteLink, openInviteCode, updateChurch } from "@/lib/tenancy";
+import { createAccount, deleteAccount, setAccountActive, updateMember } from "@/backend/accounts";
+import { createServices, deleteMinistry, deleteService, reorderMinistries, saveMinistry, saveService } from "@/backend/church";
+import { assignSlot } from "@/backend/actions";
+import { INVITE_DURATIONS, closeInviteCode, inviteIsOpen, inviteLink, openInviteCode, updateChurch } from "@/backend/tenancy";
 import { ACCENT_PRESETS } from "@/lib/theme";
 import { formatDateLong, formatMonth, monthKey, todayISO, weekdaysInMonth } from "@/lib/dates";
 import { isAvailableNow } from "@/lib/scheduling";
 import type { Church, Ministry, Role, Service, UserProfile } from "@/lib/types";
 import { ask, celebrate } from "@/lib/feedback";
-import { authErrorMessage, displayLogin, usernameError } from "@/lib/username";
+import { authErrorMessage, displayLogin, usernameError } from "@/backend/username";
 import { UsernameField } from "@/components/UsernameField";
 import { PositionsEditor } from "@/components/PositionsEditor";
 import { SortableList } from "@/components/SortableList";
@@ -190,7 +190,7 @@ function ServiceModal({ service, defaultDate, onClose }: { service?: Service; de
       const names = [...new Set(dropped.map((a) => ministries.find((m) => m.id === a.ministryId)?.name ?? a.ministryId))].join(", ");
       if (!(await ask({ title: tr("Hapus komisi dari ibadah ini?"), message: tr("{n} pelayan dari {names} akan dikeluarkan dari ibadah ini dan diberi notifikasi.", { n: dropped.length, names }), confirmText: tr("Ya, simpan"), tone: "warning" }))) return;
     }
-    await store.set("services", id, { ...form, id, label: form.label || "" });
+    await saveService({ ...form, id });
     for (const a of dropped) {
       await assignSlot({ id: a.id, service: { ...form, id }, ministryId: a.ministryId, position: a.position, userId: null, previousUserId: a.userId });
     }
@@ -199,8 +199,7 @@ function ServiceModal({ service, defaultDate, onClose }: { service?: Service; de
   };
   const remove = async () => {
     if (!service || !(await ask({ title: tr("Hapus ibadah ini?"), message: tr("Seluruh jadwal pelayan di ibadah ini ikut terhapus."), confirmText: tr("Hapus"), tone: "danger" }))) return;
-    await Promise.all(assignments.filter((a) => a.serviceId === service.id).map((a) => store.remove("assignments", a.id)));
-    await store.remove("services", service.id);
+    await deleteService(service.id, assignments.filter((a) => a.serviceId === service.id).map((a) => a.id));
     toast(tr("Ibadah dihapus"));
     onClose();
   };
@@ -256,7 +255,7 @@ function ServiceModal({ service, defaultDate, onClose }: { service?: Service; de
       </Field>
       <div className="flex gap-2 mt-2">
         {service && (
-          <Button variant="danger" onClick={remove}>
+          <Button variant="danger" onClick={remove} aria-label={tr("Hapus ibadah")}>
             <Trash2 size={15} />
           </Button>
         )}
@@ -356,7 +355,7 @@ function BulkModal({ year, month, onClose }: { year: number; month: number; onCl
             ministries: sel,
             label: date === dates[0] ? firstLabel : "",
           }));
-          await store.setMany("services", items as never);
+          await createServices(items as Service[]);
           celebrate(tr("{n} ibadah dibuat", { n: items.length }));
           onClose();
         }}
@@ -507,7 +506,7 @@ function UserModal({ user, onClose }: { user: UserProfile; onClose: () => void }
         className="w-full"
         onClick={async () => {
           const { id, ...rest } = form;
-          await store.update("users", id, rest);
+          await updateMember(id, rest);
           toast(tr("Data pelayan disimpan"));
           onClose();
         }}
@@ -718,7 +717,7 @@ function MinistriesAdmin() {
             onClick={async () => {
               setSaving(true);
               try {
-                await Promise.all(order.map((m, i) => (m.order === i + 1 ? null : store.update("ministries", m.id, { order: i + 1 }))));
+                await reorderMinistries(order);
                 celebrate(tr("Urutan komisi disimpan"));
                 setOrder(null);
               } catch (e) {
@@ -797,9 +796,10 @@ function MinistryModal({ ministry, onClose }: { ministry?: Ministry; onClose: ()
         {ministry && (
           <Button
             variant="danger"
+            aria-label={tr("Hapus komisi")}
             onClick={async () => {
               if (!(await ask({ title: tr("Hapus komisi {name}?", { name: ministry.name }), message: tr("Posisi dan jadwal komisi ini tidak akan tampil lagi."), confirmText: tr("Hapus"), tone: "danger" }))) return;
-              await store.remove("ministries", ministry.id);
+              await deleteMinistry(ministry.id);
               onClose();
             }}
           >
@@ -819,7 +819,7 @@ function MinistryModal({ ministry, onClose }: { ministry?: Ministry; onClose: ()
               positions: finalPositions,
               order: ministry?.order ?? ministries.length + 1,
             };
-            await store.set("ministries", id, data);
+            await saveMinistry(data);
             toast(tr("Komisi disimpan"));
             onClose();
           }}

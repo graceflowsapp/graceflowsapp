@@ -1,7 +1,7 @@
-import type { Account, AppNotification, Assignment, Church, Ministry, Service, UserProfile } from "./types";
+import type { Account, AppNotification, Assignment, Church, Ministry, Service, UserProfile } from "@/lib/types";
 import type { DemoDB } from "./store";
-import { nowISO, toISODate, weekdaysInMonth } from "./dates";
-import { smartFill } from "./scheduling";
+import { nowISO, toISODate, weekdaysInMonth } from "@/lib/dates";
+import { smartFill } from "@/lib/scheduling";
 
 export const DEMO_USERS = {
   admin: "u-admin",

@@ -117,7 +117,9 @@ export function Select<T extends string>({
     else if (e.key === "ArrowUp") setActive((i) => Math.max(0, i - 1));
     else if (e.key === "Home") setActive(0);
     else if (e.key === "End") setActive(options.length - 1);
-    else if (e.key === "Enter" || e.key === " ") options[active] && pick(options[active].value);
+    else if (e.key === "Enter" || e.key === " ") {
+      if (options[active]) pick(options[active].value);
+    }
     else if (e.key === "Tab") setOpen(false);
     else return;
     e.preventDefault();

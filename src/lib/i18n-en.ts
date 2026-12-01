@@ -81,6 +81,8 @@ export const EN: Record<string, string> = {
   "Ya, simpan": "Yes, save",
   "Ibadah disimpan": "Service saved",
   "Hapus ibadah ini?": "Delete this service?",
+  "Hapus ibadah": "Delete service",
+  "Hapus komisi": "Delete ministry",
   "Seluruh jadwal pelayan di ibadah ini ikut terhapus.": "All servant schedules for this service will be deleted too.",
   "Hapus": "Delete",
   "Ibadah dihapus": "Service deleted",

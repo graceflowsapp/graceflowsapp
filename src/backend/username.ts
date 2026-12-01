@@ -27,8 +27,8 @@ import {
 } from "firebase/auth";
 import { firebaseAuth } from "./firebase";
 import { raw } from "./store";
-import { nowISO } from "./dates";
-import type { Account } from "./types";
+import { nowISO } from "@/lib/dates";
+import type { Account } from "@/lib/types";
 import { tr } from "@/lib/i18n";
 
 /* ---------------- rules ---------------- */
