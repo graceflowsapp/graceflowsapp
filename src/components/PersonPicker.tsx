@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Search, UserMinus, X } from "lucide-react";
-import { Avatar, cn } from "./ui";
+import { Avatar, cn, useStableHeight } from "./ui";
 import { haptic } from "@/lib/feedback";
 import type { UserProfile } from "@/lib/types";
 import { tr } from "@/lib/i18n";
@@ -45,6 +45,8 @@ export function PersonPicker({
 }) {
   const [q, setQ] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
+  // don't shrink while the search filters the list (the search field would drop down)
+  const stable = useStableHeight<HTMLDivElement>(open);
 
   useEffect(() => {
     if (!open) return;
@@ -113,6 +115,8 @@ export function PersonPicker({
       onClick={onClose}
     >
       <div
+        ref={stable.ref}
+        style={stable.style}
         role="dialog"
         aria-modal="true"
         aria-label={title}

@@ -1,7 +1,10 @@
 "use client";
 
+import { typeSchedule, matchType } from "@/lib/serviceTypes";
+import { ServiceTypesModal } from "@/features/service-types/ServiceTypesModal";
+import { MinistryPicker } from "@/components/MinistryPicker";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpDown, CalendarPlus, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, GripVertical, Copy, HeartHandshake, LayoutGrid, Lock, LockOpen, MessageCircle, Pencil, Plus, Search, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { ArrowUpDown, CalendarPlus, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, GripVertical, Copy, HeartHandshake, LayoutGrid, Lock, LockOpen, MessageCircle, Pencil, Plus, Search, ShieldCheck, Trash2, UserPlus, SlidersHorizontal, Layers } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { Avatar, Badge, Button, Card, Empty, Field, Modal, SectionTitle, cn, inputCls, toast } from "@/components/ui";
 import { ServiceLabel, serviceLine } from "@/components/duty";
@@ -11,7 +14,7 @@ import { assignSlot } from "@/backend/actions";
 import { INVITE_DURATIONS, closeInviteCode, inviteIsOpen, inviteLink, openInviteCode, updateChurch } from "@/backend/tenancy";
 import { ACCENT_PRESETS } from "@/lib/theme";
 import { formatDateLong, formatMonth, monthKey, todayISO, weekdaysInMonth } from "@/lib/dates";
-import { isAvailableNow } from "@/lib/scheduling";
+import { isAvailableNow, isSpecial, positionsOf } from "@/lib/scheduling";
 import type { Church, Ministry, Role, Service, UserProfile } from "@/lib/types";
 import { ask, celebrate } from "@/lib/feedback";
 import { authErrorMessage, displayLogin, usernameError } from "@/backend/username";
@@ -74,6 +77,9 @@ function CalendarAdmin() {
   const [cursor, setCursor] = useState(() => ({ y: new Date().getFullYear(), m: new Date().getMonth() }));
   const [editing, setEditing] = useState<Service | "new" | null>(null);
   const [bulk, setBulk] = useState(false);
+  const [typesOpen, setTypesOpen] = useState(false);
+  const { serviceTypes } = useApp();
+  const unlinked = services.filter((s) => !s.typeId || !serviceTypes.some((t) => t.id === s.typeId)).length;
   const month = `${cursor.y}-${String(cursor.m + 1).padStart(2, "0")}`;
   const list = services.filter((s) => monthKey(s.date) === month);
   const shift = (d: number) => {
@@ -100,6 +106,28 @@ function CalendarAdmin() {
           <CalendarPlus size={16} /> {tr("Buat rutin bulanan")}
         </Button>
       </div>
+      <button
+        type="button"
+        onClick={() => setTypesOpen(true)}
+        className="w-full mb-4 flex items-center gap-3 rounded-2xl border border-line bg-card px-3.5 py-3 text-left hover:border-brand transition"
+      >
+        <span className="h-9 w-9 shrink-0 rounded-xl bg-brand-soft text-brand grid place-items-center">
+          <Layers size={18} />
+        </span>
+        <span className="flex-1 min-w-0">
+          <span className="block font-semibold">{tr("Jenis ibadah")}</span>
+          <span className="block text-[length:calc(12px*var(--fs))] text-ink-soft truncate">
+            {serviceTypes.length ? serviceTypes.map((t) => t.name).join(", ") : tr("Belum ada — atur jenis ibadah rutin")}
+          </span>
+        </span>
+        {unlinked > 0 && (
+          <span className="shrink-0 rounded-full bg-warning-soft text-warning-ink px-2 py-0.5 text-[length:calc(11px*var(--fs))] font-semibold">
+            {tr("{n} belum terhubung", { n: unlinked })}
+          </span>
+        )}
+        <ChevronRight size={18} className="shrink-0 text-ink-soft" />
+      </button>
+      {typesOpen && <ServiceTypesModal onClose={() => setTypesOpen(false)} />}
       {list.length === 0 ? (
         <Card>
           <Empty icon={<CalendarPlus size={20} />} title={tr("Belum ada ibadah bulan ini")} body={tr("Gunakan “Buat rutin bulanan” untuk membuat ibadah mingguan sekaligus.")} />
@@ -108,14 +136,20 @@ function CalendarAdmin() {
         <Card className="divide-y divide-line">
           {list.map((s) => {
             const filled = assignments.filter((a) => a.serviceId === s.id && a.userId).length;
-            const total = ministries.filter((m) => s.ministries.includes(m.id)).reduce((n, m) => n + m.positions.length, 0);
+            const total = ministries.filter((m) => s.ministries.includes(m.id)).reduce((n, m) => n + positionsOf(s, m).length, 0);
             return (
               <button key={s.id} onClick={() => setEditing(s)} className="w-full text-left px-4 py-3 hover:bg-surface flex items-center gap-3">
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium">{formatDateLong(s.date)}</div>
+                  <div className="text-sm font-medium flex items-center gap-1.5">
+                    {formatDateLong(s.date)}
+                    {isSpecial(s) && <SlidersHorizontal size={13} className="text-brand" aria-label={tr("Formasi khusus")} />}
+                  </div>
                   <div className="flex flex-wrap items-center gap-1.5 text-[length:calc(12px*var(--fs))] text-ink-soft mt-0.5">
                     {serviceLine(s)}
-                    {s.location && <span>· {s.location}</span>} <ServiceLabel label={s.label} />
+                    {s.location && <span>· {s.location}</span>}
+                    {s.typeId && serviceTypes.find((t) => t.id === s.typeId) && (
+                      <span className="rounded-full border border-line px-1.5 text-[length:calc(11px*var(--fs))]">{serviceTypes.find((t) => t.id === s.typeId)!.name}</span>
+                    )} <ServiceLabel label={s.label} />
                   </div>
                   <div className="flex flex-wrap gap-1 mt-1.5">
                     {s.ministries.map((id) => {
@@ -139,35 +173,8 @@ function CalendarAdmin() {
   );
 }
 
-function MinistryPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
-  const { ministries } = useApp();
-  return (
-    <div className="flex flex-wrap gap-2.5">
-      {ministries.map((m) => {
-        const on = value.includes(m.id);
-        return (
-          <button
-            key={m.id}
-            type="button"
-            onClick={() => onChange(on ? value.filter((x) => x !== m.id) : [...value, m.id])}
-            aria-pressed={on}
-            className={cn(
-              "inline-flex items-center gap-1.5 min-h-10 rounded-full border px-4 py-2 text-[length:calc(15px*var(--fs))] font-medium active:scale-[.97] transition",
-              on ? "text-white border-transparent shadow-sm" : "bg-card border-line text-ink",
-            )}
-            style={on ? { background: m.color } : undefined}
-          >
-            {on ? <Check size={16} strokeWidth={3} aria-hidden /> : <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: m.color }} aria-hidden />}
-            {m.name}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 function ServiceModal({ service, defaultDate, onClose }: { service?: Service; defaultDate: string; onClose: () => void }) {
-  const { ministries, assignments } = useApp();
+  const { ministries, assignments, serviceTypes } = useApp();
   const [form, setForm] = useState<Service>(
     service ?? {
       id: "",
@@ -181,18 +188,62 @@ function ServiceModal({ service, defaultDate, onClose }: { service?: Service; de
     },
   );
   const set = (p: Partial<Service>) => setForm((f) => ({ ...f, ...p }));
+  // "Formasi khusus" (for special occasions): the line-up may be changed per komisi for THIS service only — here by
+  // Admin, or in Atur Jadwal by each komisi's coordinator. The komisi templates are never touched.
+  const special = isSpecial(form);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const template = (id: string) => ministries.find((m) => m.id === id)?.positions ?? [];
+  const toggleSpecial = (on: boolean) => set({ special: on || undefined, customPositions: on ? form.customPositions : undefined });
+  const setMinistries = (ids: string[]) =>
+    set({
+      ministries: ids,
+      // an unticked komisi loses its custom line-up
+      ...(form.customPositions ? { customPositions: Object.fromEntries(Object.entries(form.customPositions).filter(([id]) => ids.includes(id))) } : {}),
+    });
+  const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+  /** custom lists incl. a posisi typed but not yet added; only komisi that differ from their template are kept */
+  const finalCustom = (): Record<string, string[]> | undefined => {
+    if (!special) return undefined;
+    const entries = form.ministries
+      .map((id): [string, string[]] => {
+        const list = form.customPositions?.[id] ?? template(id);
+        const typed = (drafts[id] ?? "").trim();
+        return [id, typed && !list.some((p) => p.toLowerCase() === typed.toLowerCase()) ? [...list, typed] : list];
+      })
+      .filter(([id, list]) => !sameList(list, template(id)));
+    return entries.length ? Object.fromEntries(entries) : undefined;
+  };
+  const emptyKomisi = special ? form.ministries.filter((id) => (finalCustom()?.[id] ?? template(id)).length === 0) : [];
 
   const save = async () => {
     const id = service?.id ?? `svc-${form.date}-${form.time.replace(":", "")}-${Math.random().toString(36).slice(2, 6)}`;
-    // komisi unticked from an existing ibadah: their people would stay scheduled but invisible (and still clash)
-    const dropped = service ? assignments.filter((a) => a.serviceId === service.id && a.userId && !form.ministries.includes(a.ministryId)) : [];
+    const next: Service = { ...form, id, special: special || undefined, customPositions: finalCustom() };
+    // no type chosen at all, but the name + session match one → link it, so type-OFF members are respected.
+    // "Tanpa jenis" picked on purpose (typeId === null) stays a one-off.
+    next.typeId = form.typeId === null ? null : matchType(next, serviceTypes);
+    const posOf = (mid: string) => next.customPositions?.[mid] ?? template(mid);
+    // komisi unticked, or posisi removed from this ibadah: their people would stay scheduled but invisible (and still clash)
+    const dropped = service
+      ? assignments.filter((a) => a.serviceId === service.id && a.userId && (!next.ministries.includes(a.ministryId) || !posOf(a.ministryId).includes(a.position)))
+      : [];
     if (dropped.length) {
       const names = [...new Set(dropped.map((a) => ministries.find((m) => m.id === a.ministryId)?.name ?? a.ministryId))].join(", ");
-      if (!(await ask({ title: tr("Hapus komisi dari ibadah ini?"), message: tr("{n} pelayan dari {names} akan dikeluarkan dari ibadah ini dan diberi notifikasi.", { n: dropped.length, names }), confirmText: tr("Ya, simpan"), tone: "warning" }))) return;
+      const posisiDropped = dropped.some((a) => next.ministries.includes(a.ministryId));
+      if (
+        !(await ask({
+          title: posisiDropped ? tr("Ubah formasi ibadah ini?") : tr("Hapus komisi dari ibadah ini?"),
+          message: posisiDropped
+            ? tr("{n} pelayan di {names} akan dikeluarkan dari ibadah ini karena komisi atau posisinya dihapus, dan diberi notifikasi.", { n: dropped.length, names })
+            : tr("{n} pelayan dari {names} akan dikeluarkan dari ibadah ini dan diberi notifikasi.", { n: dropped.length, names }),
+          confirmText: tr("Ya, simpan"),
+          tone: "warning",
+        }))
+      )
+        return;
     }
-    await saveService({ ...form, id });
+    await saveService(next);
     for (const a of dropped) {
-      await assignSlot({ id: a.id, service: { ...form, id }, ministryId: a.ministryId, position: a.position, userId: null, previousUserId: a.userId });
+      await assignSlot({ id: a.id, service: next, ministryId: a.ministryId, position: a.position, userId: null, previousUserId: a.userId });
     }
     celebrate(tr("Ibadah disimpan"));
     onClose();
@@ -206,6 +257,25 @@ function ServiceModal({ service, defaultDate, onClose }: { service?: Service; de
 
   return (
     <Modal open onClose={onClose} title={service ? tr("Ubah ibadah") : tr("Tambah ibadah")}>
+      {serviceTypes.length > 0 && (
+        <Field label={tr("Jenis ibadah")} hint={service ? tr("Menghubungkan ke jenis lain tidak mengubah isi ibadah ini.") : tr("Memilih jenis mengisi nama, sesi, jam, lokasi & komisi dari jenisnya.")}>
+          <Select
+            value={form.typeId ?? ""}
+            ariaLabel={tr("Jenis ibadah")}
+            onChange={(v) => {
+              const t = serviceTypes.find((x) => x.id === v);
+              if (!t) return set({ typeId: null });
+              // a new service takes the type's defaults; an existing one is only linked
+              if (service) return set({ typeId: t.id });
+              set({ typeId: t.id, title: t.title, session: t.session ?? "", time: t.time, briefingTime: t.briefingTime ?? "", location: t.location ?? "", ministries: t.ministries });
+            }}
+            options={[
+              ...serviceTypes.map((t) => ({ value: t.id, label: t.name, description: typeSchedule(t), icon: <Layers size={17} /> })),
+              { value: "", label: tr("Tanpa jenis (ibadah sekali saja)") },
+            ]}
+          />
+        </Field>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <Field label={tr("Nama ibadah")}>
           <input className={inputCls} value={form.title} onChange={(e) => set({ title: e.target.value })} />
@@ -238,7 +308,7 @@ function ServiceModal({ service, defaultDate, onClose }: { service?: Service; de
           ))}
         </datalist>
       </Field>
-      <Field label={tr("Label ibadah khusus")} hint={tr("Tampil di jadwal semua pelayan & di ekspor WhatsApp.")}>
+      <Field label={tr("Label acara")} hint={tr("Nama acaranya, mis. Natal atau Perjamuan Kudus. Tampil di jadwal semua pelayan & di ekspor WhatsApp.")}>
         <input className={inputCls} list="labels" value={form.label ?? ""} onChange={(e) => set({ label: e.target.value })} placeholder={tr("mis. Perjamuan Kudus")} />
         <datalist id="labels">
           {LABELS.map((x) => tr(x)).map((l) => (
@@ -248,7 +318,37 @@ function ServiceModal({ service, defaultDate, onClose }: { service?: Service; de
       </Field>
       <div className="mb-3">
         <span className="block text-sm font-medium text-ink-soft mb-2">{tr("Komisi yang bertugas")}</span>
-        <MinistryPicker value={form.ministries} onChange={(v) => set({ ministries: v })} />
+        <MinistryPicker value={form.ministries} onChange={setMinistries} />
+      </div>
+      <div className={cn("mb-3 rounded-2xl border p-3 transition-colors", special ? "border-brand/50 bg-brand-soft/50" : "border-line")}>
+        <label className="flex items-start gap-3 cursor-pointer">
+          <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-[var(--color-brand)]" checked={special} onChange={(e) => toggleSpecial(e.target.checked)} />
+          <span className="min-w-0">
+            <span className="flex items-center gap-1.5 font-semibold">
+              <SlidersHorizontal size={15} className="text-brand" /> {tr("Formasi khusus")}
+            </span>
+            <span className="block text-[length:calc(12px*var(--fs))] text-ink-soft mt-0.5">
+              {tr("Untuk acara khusus seperti Natal atau Paskah: posisi tiap komisi bisa diubah hanya untuk ibadah ini, di sini atau oleh koordinatornya di Atur Jadwal. Ibadah lain tidak berubah. Hanya terlihat oleh koordinator & admin.")}
+            </span>
+          </span>
+        </label>
+        {special && (
+          <div className="mt-3 space-y-2">
+            {form.ministries.length === 0 && <p className="text-[length:calc(13px*var(--fs))] text-ink-soft">{tr("Pilih komisi yang bertugas dulu.")}</p>}
+            {ministries
+              .filter((m) => form.ministries.includes(m.id))
+              .map((m) => (
+                <FormationRow
+                  key={m.id}
+                  ministry={m}
+                  value={form.customPositions?.[m.id] ?? m.positions}
+                  onChange={(list) => set({ customPositions: { ...(form.customPositions ?? {}), [m.id]: list } })}
+                  draft={drafts[m.id] ?? ""}
+                  setDraft={(v) => setDrafts((d) => ({ ...d, [m.id]: v }))}
+                />
+              ))}
+          </div>
+        )}
       </div>
       <Field label={tr("Catatan")}>
         <textarea className={inputCls} rows={2} value={form.notes ?? ""} onChange={(e) => set({ notes: e.target.value })} />
@@ -259,16 +359,72 @@ function ServiceModal({ service, defaultDate, onClose }: { service?: Service; de
             <Trash2 size={15} />
           </Button>
         )}
-        <Button className="flex-1" onClick={save} disabled={!form.title || !form.date || !form.ministries.length}>
+        <Button className="flex-1" onClick={save} disabled={!form.title || !form.date || !form.ministries.length || emptyKomisi.length > 0}>
           {tr("Simpan")}
         </Button>
       </div>
+      {emptyKomisi.length > 0 && (
+        <p className="text-[length:calc(12px*var(--fs))] text-danger-ink mt-2">
+          {tr("Setiap komisi butuh minimal satu posisi: {names}.", { names: emptyKomisi.map((id) => ministries.find((m) => m.id === id)?.name ?? id).join(", ") })}
+        </p>
+      )}
     </Modal>
   );
 }
 
+/** One komisi in "Formasi khusus": a summary row that opens the posisi editor for this service only. */
+function FormationRow({
+  ministry,
+  value,
+  onChange,
+  draft,
+  setDraft,
+}: {
+  ministry: Ministry;
+  value: string[];
+  onChange: (v: string[]) => void;
+  draft: string;
+  setDraft: (v: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const same = value.length === ministry.positions.length && value.every((p, i) => p === ministry.positions[i]);
+  return (
+    <div className="rounded-xl border border-line bg-card">
+      <div className="flex items-center gap-1.5 pr-2">
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex-1 min-w-0 flex items-center gap-2.5 pl-3 py-2.5 text-left">
+          <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: ministry.color }} />
+          <span className="flex-1 min-w-0">
+            <span className="block font-medium truncate">{ministry.name}</span>
+            <span className="block text-[length:calc(12px*var(--fs))] text-ink-soft truncate">
+              {tr("{n} posisi", { n: value.length })}
+              {same ? ` · ${tr("sama dengan biasanya")}` : ` · ${tr("biasanya {n}", { n: ministry.positions.length })}`}
+            </span>
+          </span>
+          <ChevronDown size={18} className={cn("shrink-0 text-ink-soft transition-transform", open && "rotate-180")} />
+        </button>
+        {!same && (
+          <button
+            type="button"
+            onClick={() => onChange(ministry.positions)}
+            className="shrink-0 text-[length:calc(12px*var(--fs))] font-medium text-brand px-2 py-1 rounded-lg hover:bg-brand-soft"
+          >
+            {tr("Kembalikan")}
+          </button>
+        )}
+      </div>
+      {open && (
+        <div className="px-3 pb-3 animate-[gf-drop_.18s_ease-out]">
+          {/* original=[]: removing is confirmed once, on Simpan, for people already scheduled */}
+          <PositionsEditor value={value} onChange={onChange} original={[]} draft={draft} setDraft={setDraft} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function BulkModal({ year, month, onClose }: { year: number; month: number; onClose: () => void }) {
-  const { ministries, services } = useApp();
+  const { ministries, services, serviceTypes } = useApp();
+  const [typeId, setTypeId] = useState<string>("");
   const [weekday, setWeekday] = useState(0);
   const [title, setTitle] = useState(tr("Ibadah Umum"));
   const [time, setTime] = useState("09:00");
@@ -283,6 +439,30 @@ function BulkModal({ year, month, onClose }: { year: number; month: number; onCl
 
   return (
     <Modal open onClose={onClose} title={tr("Ibadah rutin · {p}", { p: formatMonth(year, month) })}>
+      {serviceTypes.length > 0 && (
+        <Field label={tr("Jenis ibadah")} hint={tr("Memilih jenis mengisi hari, nama, sesi, jam, lokasi & komisi dari jenisnya.")}>
+          <Select
+            value={typeId}
+            ariaLabel={tr("Jenis ibadah")}
+            onChange={(v) => {
+              setTypeId(v);
+              const t = serviceTypes.find((x) => x.id === v);
+              if (!t) return;
+              if (t.weekday != null) setWeekday(t.weekday);
+              setTitle(t.title);
+              setSession(t.session ?? "");
+              setTime(t.time);
+              setBriefing(t.briefingTime ?? "");
+              setLocation(t.location ?? "");
+              setSel(t.ministries);
+            }}
+            options={[
+              ...serviceTypes.map((t) => ({ value: t.id, label: t.name, description: typeSchedule(t), icon: <Layers size={17} /> })),
+              { value: "", label: tr("Tanpa jenis") },
+            ]}
+          />
+        </Field>
+      )}
       <Field label={tr("Hari")}>
         <Select
           value={String(weekday)}
@@ -354,6 +534,7 @@ function BulkModal({ year, month, onClose }: { year: number; month: number; onCl
             briefingTime: briefing,
             ministries: sel,
             label: date === dates[0] ? firstLabel : "",
+            typeId: typeId || matchType({ title, session }, serviceTypes),
           }));
           await createServices(items as Service[]);
           celebrate(tr("{n} ibadah dibuat", { n: items.length }));

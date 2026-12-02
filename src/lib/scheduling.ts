@@ -23,7 +23,12 @@ export function isAvailableNow(user: UserProfile): boolean {
 
 /** General season status + the per-service OFF switch from the Ketersediaan page. */
 export function isAvailableForService(user: UserProfile, service: Service): boolean {
-  return isAvailableOn(user, service.date) && !(user.unavailableServices ?? []).includes(service.id);
+  return isAvailableOn(user, service.date) && !(user.unavailableServices ?? []).includes(service.id) && !isTypeOff(user, service);
+}
+
+/** This person switched OFF the whole jenis ibadah of this service (Ketersediaan → Jenis ibadah). */
+export function isTypeOff(user: UserProfile, service: Pick<Service, "typeId">): boolean {
+  return !!service.typeId && (user.unavailableTypes ?? []).includes(service.typeId);
 }
 
 export function positionKey(ministryId: string, position: string) {
@@ -60,6 +65,21 @@ export function rolesFor(user: UserProfile, ministries: Ministry[]) {
     .filter((g) => g.positions.length > 0);
 }
 
+/** Does this service have a "formasi khusus" for at least one komisi? */
+export function hasFormation(service: Pick<Service, "customPositions">) {
+  return Object.keys(service.customPositions ?? {}).length > 0;
+}
+
+/** Special-occasion service ("Ibadah khusus"): its line-up may be changed per komisi. */
+export function isSpecial(service: Pick<Service, "special" | "customPositions">) {
+  return !!service.special || hasFormation(service);
+}
+
+/** Posisi of a komisi in one service: the service's own "formasi khusus", else the komisi template. */
+export function positionsOf(service: Pick<Service, "customPositions">, ministry: Ministry): string[] {
+  return service.customPositions?.[ministry.id] ?? ministry.positions;
+}
+
 export function slotsForService(
   service: Service,
   ministries: Ministry[],
@@ -71,7 +91,7 @@ export function slotsForService(
   for (const m of ordered) {
     if (!service.ministries.includes(m.id)) continue;
     if (onlyMinistries && !onlyMinistries.includes(m.id)) continue;
-    for (const position of m.positions) {
+    for (const position of positionsOf(service, m)) {
       const id = assignmentId(service.id, m.id, position);
       out.push({ service, ministry: m, position, assignmentId: id, assignment: assignmentMap.get(id) });
     }
@@ -83,13 +103,19 @@ export function isActive(user: UserProfile) {
   return user.active !== false;
 }
 
-export function canFill(user: UserProfile, ministryId: string, position: string) {
-  return (
-    isActive(user) &&
-    user.ministries.includes(ministryId) &&
-    (positionsFor(user, ministryId)?.includes(position) ?? true) &&
-    isPositionOn(user, ministryId, position)
-  );
+/** "Singer 3" → "singer": a posisi name without its number. */
+const baseName = (p: string) => p.trim().replace(/\s*\d+$/, "").toLowerCase();
+
+/**
+ * Can this person serve in `position` of a komisi?
+ * `template` = the komisi's normal posisi. A posisi that only exists in a service's "formasi khusus" (e.g. "Singer 3")
+ * counts as the same posisi without its number, so people allowed "Singer 1" / "Singer" are offered for it too.
+ */
+export function canFill(user: UserProfile, ministryId: string, position: string, template?: string[]) {
+  const allowed = positionsFor(user, ministryId);
+  const extra = !!template && !template.includes(position);
+  const skilled = !allowed || allowed.includes(position) || (extra && allowed.some((a) => baseName(a) === baseName(position)));
+  return isActive(user) && user.ministries.includes(ministryId) && skilled && isPositionOn(user, ministryId, position);
 }
 
 /**
@@ -156,7 +182,7 @@ export function smartFill(input: SmartFillInput): Assignment[] {
     for (const slot of slots) {
       const month = monthKey(service.date);
       const candidates = users
-        .filter((u) => canFill(u, slot.ministry.id, slot.position))
+        .filter((u) => canFill(u, slot.ministry.id, slot.position, slot.ministry.positions))
         .filter((u) => isAvailableForService(u, service))
         .filter((u) => !declinedService(u.id, service.id, working))
         .filter((u) => findConflicts(u.id, service, allServices, working).length === 0)
@@ -284,6 +310,8 @@ export function availabilityNotes(
   if (!isAvailableOn(user, service.date)) {
     const until = user.unavailableUntil ? ` sampai ${formatDateShort(user.unavailableUntil)}` : "";
     notes.push({ kind: "off", text: tr("OFF: {p}{until}", { p: user.unavailableReason || tr("sedang tidak tersedia"), until }) });
+  } else if (isTypeOff(user, service)) {
+    notes.push({ kind: "off", text: tr("OFF untuk semua {p} (diatur sendiri di Ketersediaan)", { p: [service.title, service.session].filter(Boolean).join(" · ") }) });
   } else if ((user.unavailableServices ?? []).includes(service.id)) {
     notes.push({ kind: "off", text: tr("OFF untuk ibadah ini (diatur sendiri di Ketersediaan)") });
   }

@@ -29,7 +29,7 @@ export function useAssignSlot(slot: Slot, onClose: () => void) {
   const decliner = sub ? users.find((u) => u.id === sub.requestedBy) : undefined;
 
   const rows = users
-    .filter((u) => (showAll || searching ? isActive(u) && u.ministries.includes(slot.ministry.id) : canFill(u, slot.ministry.id, slot.position)))
+    .filter((u) => (showAll || searching ? isActive(u) && u.ministries.includes(slot.ministry.id) : canFill(u, slot.ministry.id, slot.position, slot.ministry.positions)))
     .filter((u) => !searching || matchesName(u.name, q))
     .map((u) => {
       const load = assignments.filter((a) => a.userId === u.id && monthKey(sById.get(a.serviceId)?.date ?? "") === month).length;
@@ -42,7 +42,7 @@ export function useAssignSlot(slot: Slot, onClose: () => void) {
         position: slot.position,
       });
       const blockers = notes.filter((n) => n.kind !== "info");
-      return { u, load, notes, blockers, free: blockers.length === 0, skilled: canFill(u, slot.ministry.id, slot.position) };
+      return { u, load, notes, blockers, free: blockers.length === 0, skilled: canFill(u, slot.ministry.id, slot.position, slot.ministry.positions) };
     })
     .sort((a, b) => Number(b.free) - Number(a.free) || a.blockers.length - b.blockers.length || a.load - b.load);
 

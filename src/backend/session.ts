@@ -10,7 +10,7 @@ import { raw, resetDemoData, setChurchScope, store } from "./store";
 import { isPlaceholderEmail, registerWithUsername, resolveLoginEmails, syncLoginEmail, usernameFromPlaceholder } from "./username";
 import { nowISO } from "@/lib/dates";
 import { sortServices } from "@/lib/scheduling";
-import type { Account, AppNotification, Assignment, Church, Ministry, Service, UserProfile } from "@/lib/types";
+import type { Account, AppNotification, Assignment, Church, Ministry, Service, ServiceType, UserProfile } from "@/lib/types";
 import { tr } from "@/lib/i18n";
 
 export { isFirebaseConfigured, registerWithUsername, resetDemoData, setChurchScope };
@@ -140,6 +140,7 @@ export interface ChurchDataHandlers {
   users(u: UserProfile[]): void;
   ministries(m: Ministry[]): void;
   services(s: Service[]): void;
+  serviceTypes(t: ServiceType[]): void;
   assignments(a: Assignment[]): void;
   notifications(n: AppNotification[]): void;
 }
@@ -150,6 +151,7 @@ export function subscribeChurchData(uid: string, on: ChurchDataHandlers): () => 
     store.subscribe<UserProfile>("users", (u) => on.users(u.sort((a, b) => a.name.localeCompare(b.name)))),
     store.subscribe<Ministry>("ministries", (m) => on.ministries(m.sort((a, b) => a.order - b.order))),
     store.subscribe<Service>("services", (s) => on.services(s.sort(sortServices))),
+    store.subscribe<ServiceType>("serviceTypes", (t) => on.serviceTypes(t.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)))),
     store.subscribe<Assignment>("assignments", on.assignments),
     store.subscribe<AppNotification>(
       "notifications",

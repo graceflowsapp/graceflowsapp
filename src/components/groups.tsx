@@ -13,7 +13,7 @@ import { PersonPicker } from "./PersonPicker";
 import { assignSlot, saveGroups } from "@/backend/actions";
 import { ask, celebrate, haptic } from "@/lib/feedback";
 import { formatDateLong } from "@/lib/dates";
-import { assignmentId, availabilityNotes, canFill, declinedService, findConflicts, isActive, isAvailableForService, type AvailabilityNote } from "@/lib/scheduling";
+import { assignmentId, type AvailabilityNote, availabilityNotes, canFill, declinedService, findConflicts, isActive, isAvailableForService, positionsOf } from "@/lib/scheduling";
 import type { Ministry, MinistryGroup, Service } from "@/lib/types";
 import { tr } from "@/lib/i18n";
 
@@ -237,7 +237,7 @@ export function GroupFillModal({ service, ministry, onClose }: { service: Servic
     if (!group) return [];
     const groupSlotIds = group.slots.map((s) => assignmentId(service.id, ministry.id, s.position));
     return group.slots
-      .filter((s) => ministry.positions.includes(s.position))
+      .filter((s) => positionsOf(service, ministry).includes(s.position))
       .map((s) => {
         const slotId = assignmentId(service.id, ministry.id, s.position);
         const current = aMap.get(slotId)?.userId ?? null;
@@ -263,7 +263,7 @@ export function GroupFillModal({ service, ministry, onClose }: { service: Servic
   /** Available stand-ins for one posisi: can fill it, ON, no clash, didn't decline, not already used in this fill. */
   const standIns = (position: string, slotId: string, keep?: string) =>
     users
-      .filter((u) => canFill(u, ministry.id, position) && isAvailableForService(u, service))
+      .filter((u) => canFill(u, ministry.id, position, ministry.positions) && isAvailableForService(u, service))
       .filter((u) => findConflicts(u.id, service, services, assignments, slotId).length === 0)
       .filter((u) => !declinedService(u.id, service.id, assignments))
       .filter((u) => u.id === keep || !targets.includes(u.id))

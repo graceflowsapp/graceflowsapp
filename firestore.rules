@@ -94,7 +94,7 @@ service cloud.firestore {
         // Members edit their own profile & availability, never their role/authority/active flag
         allow update: if isChurchAdmin(cid) || (isMember(cid) && request.auth.uid == uid && onlyChanges(
           ['name', 'phone', 'photoUrl', 'available', 'unavailableReason', 'unavailableUntil',
-           'unavailableServices', 'disabledPositions']))
+           'unavailableServices', 'unavailableTypes', 'disabledPositions']))
           // login details copied from the account (Profil → Akun & login): only their own verified email / owned username
           || (isMember(cid) && request.auth.uid == uid && onlyChanges(['email', 'username'])
               && request.resource.data.get('email', '') in [resource.data.get('email', ''), request.auth.token.get('email', '')]
@@ -131,11 +131,24 @@ service cloud.firestore {
         allow update: if coordinates(cid, id) && onlyChanges(['positions', 'groups']);
       }
 
+      // Jenis ibadah (Admin → Kalender → Jenis ibadah): everyone in the church reads them, only Admin edits
+      match /serviceTypes/{id} {
+        allow read: if isMember(cid);
+        allow write: if isChurchAdmin(cid);
+      }
+
       match /services/{id} {
         allow read: if isMember(cid);
         allow create, delete: if isChurchAdmin(cid);
         allow update: if isChurchAdmin(cid)
-          || (isMember(cid) && member(cid).role == 'coordinator' && onlyChanges(['rehearsals']));
+          || (isMember(cid) && member(cid).role == 'coordinator' && onlyChanges(['rehearsals']))
+          // "Formasi khusus" from Atur Jadwal: a coordinator changes the posisi of THEIR komisi for this service only
+          || (isMember(cid) && member(cid).role == 'coordinator'
+              && resource.data.get('special', false) == true
+              && onlyChanges(['customPositions'])
+              && request.resource.data.customPositions is map
+              && request.resource.data.customPositions.diff(resource.data.get('customPositions', {})).affectedKeys().hasOnly(member(cid).coordinatorOf)
+              && request.resource.data.customPositions.diff(resource.data.get('customPositions', {})).affectedKeys().hasOnly(resource.data.ministries));
       }
 
       match /assignments/{id} {

@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, GripVertical, Plus, X } from "lucide-react";
 import { Button, cn, inputCls } from "./ui";
 import { SortableList } from "./SortableList";
+import { useApp } from "./providers";
 import { ask, haptic } from "@/lib/feedback";
 import { tr } from "@/lib/i18n";
 
@@ -26,6 +27,74 @@ const POSITION_SUGGESTIONS = [
   "Guru Sekolah Minggu",
 ];
 
+/** "Singer 3" → ["Singer", 3]; null when the name has no number at the end. */
+function splitNumber(name: string): [string, number] | null {
+  const m = name.trim().match(/^(.*?\S)\s*(\d+)$/);
+  return m ? [m[1], Number(m[2])] : null;
+}
+
+interface Suggestion {
+  name: string;
+  /** komisi names already using it (empty for built-in names) */
+  usedIn: string[];
+  /** proposed next number, e.g. "Singer 3" after Singer 1 & 2 */
+  next?: boolean;
+}
+
+/**
+ * Posisi names that match what is typed (2+ characters), from the church's own data (komisi + special line-ups)
+ * and the built-in list. Starts-with first, then a word starting with it, then contains; most-used first.
+ */
+function matchPositions(q: string, known: Map<string, { name: string; usedIn: Set<string>; count: number }>, value: string[], limit = 6): Suggestion[] {
+  const query = q.trim().toLowerCase();
+  if (query.length < 2) return [];
+  const inList = new Set(value.map((v) => v.toLowerCase()));
+  const score = (name: string) => {
+    const n = name.toLowerCase();
+    if (n.startsWith(query)) return 0;
+    if (n.split(/[\s/()-]+/).some((w) => w.startsWith(query))) return 1;
+    if (n.includes(query)) return 2;
+    return -1;
+  };
+  const out: (Suggestion & { s: number; c: number })[] = [];
+  for (const k of known.values()) {
+    const sc = score(k.name);
+    if (sc < 0 || inList.has(k.name.toLowerCase())) continue;
+    out.push({ name: k.name, usedIn: [...k.usedIn], s: sc, c: k.count });
+  }
+  out.sort((a, b) => a.s - b.s || b.c - a.c || a.name.localeCompare(b.name));
+
+  // next number for a numbered posisi already in this list ("Singer 1", "Singer 2" → "Singer 3")
+  const nextUp: Suggestion[] = [];
+  const bases = new Map<string, { base: string; max: number }>();
+  for (const v of value) {
+    const sp = splitNumber(v);
+    if (!sp) continue;
+    const key = sp[0].toLowerCase();
+    bases.set(key, { base: sp[0], max: Math.max(bases.get(key)?.max ?? 0, sp[1]) });
+  }
+  for (const { base, max } of bases.values()) {
+    const name = `${base} ${max + 1}`;
+    if (score(base) >= 0 && !inList.has(name.toLowerCase())) nextUp.push({ name, usedIn: [], next: true });
+  }
+  const seen = new Set(nextUp.map((x) => x.name.toLowerCase()));
+  return [...nextUp, ...out.filter((x) => !seen.has(x.name.toLowerCase()))].slice(0, limit).map(({ name, usedIn, next }) => ({ name, usedIn, next }));
+}
+
+/** "Wor" in "Worship Leader" → Worship Leader with the matched part bold. */
+function Highlight({ text, q }: { text: string; q: string }) {
+  const i = text.toLowerCase().indexOf(q.trim().toLowerCase());
+  if (i < 0 || !q.trim()) return <>{text}</>;
+  const j = i + q.trim().length;
+  return (
+    <>
+      {text.slice(0, i)}
+      <b className="font-bold text-brand">{text.slice(i, j)}</b>
+      {text.slice(j)}
+    </>
+  );
+}
+
 const arrowCls = "grid place-items-center h-9 w-9 shrink-0 rounded-xl text-brand hover:bg-brand/15 disabled:opacity-25 active:scale-90 transition";
 
 /** Posisi as a sortable list of removable rows (shown above the field) + an input with a "Tambah" button + quick suggestions. */
@@ -45,6 +114,31 @@ export function PositionsEditor({
   const [error, setError] = useState("");
   const [announce, setAnnounce] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
+  const { ministries, services } = useApp();
+  // every posisi name the church already uses (komisi templates + special line-ups) + the built-in list
+  const known = useMemo(() => {
+    const map = new Map<string, { name: string; usedIn: Set<string>; count: number }>();
+    const put = (name: string, where?: string) => {
+      const key = name.trim().toLowerCase();
+      if (!key) return;
+      const cur = map.get(key) ?? { name: name.trim(), usedIn: new Set<string>(), count: 0 };
+      if (where) {
+        cur.usedIn.add(where);
+        cur.count++;
+      }
+      map.set(key, cur);
+    };
+    for (const m of ministries) m.positions.forEach((p) => put(p, m.name));
+    for (const sv of services)
+      for (const [mid, list] of Object.entries(sv.customPositions ?? {})) list.forEach((p) => put(p, ministries.find((m) => m.id === mid)?.name));
+    POSITION_SUGGESTIONS.forEach((p) => put(p));
+    return map;
+  }, [ministries, services]);
+  // -1 = nothing highlighted: Enter adds exactly what was typed; ↓ moves into the suggestions
+  const [active, setActive] = useState(-1);
+  const [hideMatches, setHideMatches] = useState(false);
+  const matches = hideMatches ? [] : matchPositions(draft, known, value);
   const has = (p: string) => value.some((x) => x.toLowerCase() === p.toLowerCase());
 
   const add = (raw: string) => {
@@ -143,13 +237,33 @@ export function PositionsEditor({
           onChange={(e) => {
             setDraft(e.target.value);
             setError("");
+            setActive(-1);
+            setHideMatches(false);
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
+            if (matches.length && e.key === "ArrowDown") {
               e.preventDefault();
-              add(draft);
+              setActive((i) => (i + 1) % matches.length);
+            } else if (matches.length && e.key === "ArrowUp") {
+              e.preventDefault();
+              setActive((i) => (i <= 0 ? matches.length - 1 : i - 1));
+            } else if (e.key === "Escape" && matches.length) {
+              // close the suggestions only, not the pop-up around the editor
+              e.preventDefault();
+              e.stopPropagation();
+              e.nativeEvent.stopImmediatePropagation();
+              setHideMatches(true);
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              add(active >= 0 && matches[active] ? matches[active].name : draft);
+              setActive(-1);
             }
           }}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={matches.length > 0}
+          aria-controls={listId}
+          aria-activedescendant={active >= 0 && matches[active] ? `${listId}-${active}` : undefined}
           onPaste={(e) => {
             // pasting a list (one per line) adds them all at once
             const text = e.clipboardData.getData("text");
@@ -166,6 +280,37 @@ export function PositionsEditor({
           <Plus size={16} /> {tr("Tambah")}
         </Button>
       </div>
+      {matches.length > 0 && (
+        <ul id={listId} role="listbox" aria-label={tr("Saran posisi")} className="mt-1.5 rounded-2xl border border-line bg-card p-1 shadow-lg animate-[gf-drop_.15s_ease-out]">
+          {matches.map((m, i) => (
+            <li key={m.name} id={`${listId}-${i}`} role="option" aria-selected={i === active}>
+              <button
+                type="button"
+                // mousedown: add before the input loses focus
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  add(m.name);
+                  setActive(-1);
+                }}
+                onMouseEnter={() => setActive(i)}
+                className={cn("w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors", i === active ? "bg-brand-soft" : "hover:bg-surface")}
+              >
+                <Plus size={15} className="shrink-0 text-brand" />
+                <span className="flex-1 min-w-0">
+                  <span className="block truncate text-[length:calc(15px*var(--fs))]">
+                    <Highlight text={m.name} q={draft} />
+                  </span>
+                  {(m.next || m.usedIn.length > 0) && (
+                    <span className="block truncate text-[length:calc(12px*var(--fs))] text-ink-soft">
+                      {m.next ? tr("Urutan berikutnya") : tr("Dipakai di {list}", { list: m.usedIn.slice(0, 3).join(", ") + (m.usedIn.length > 3 ? "…" : "") })}
+                    </span>
+                  )}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {error ? (
         <p className="text-[length:calc(13px*var(--fs))] text-danger-ink mt-1.5">{error}</p>
       ) : (
@@ -173,7 +318,7 @@ export function PositionsEditor({
       )}
 
       {/* or just choose */}
-      {suggestions.length > 0 && (
+      {suggestions.length > 0 && matches.length === 0 && (
         <>
           <span className="block text-[length:calc(13px*var(--fs))] font-medium text-ink-soft mt-3 mb-2">{tr("Atau pilih cepat")}</span>
           <div className="flex flex-wrap gap-2">

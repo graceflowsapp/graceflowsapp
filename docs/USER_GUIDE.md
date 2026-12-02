@@ -57,6 +57,7 @@ On each duty you can respond:
 ### Ketersediaan (Availability)
 Tell your coordinator when you can and can't serve:
 - **Status umum:** switch yourself OFF for a while (for example travel, exams or rest), with an optional reason and a date to turn back ON automatically.
+- **Ketersediaan Jenis Ibadah:** switch off a whole type of service you can't serve at all, for example *Umum Pagi*. It applies to every service of that type, including ones created later.
 - **Ketersediaan Jadwal Ibadah:** mark specific upcoming services you can't attend.
 - **Ketersediaan Peran:** turn off a posisi you don't want to take for now.
 
@@ -92,13 +93,14 @@ Coordinators and Smart Fill respect these settings.
 5. Share the result:
    - **Ekspor ke WhatsApp:** copy a ready-made schedule message.
    - **Poster foto:** a schedule image to share.
-   - **Jadwal latihan:** add rehearsal time and place.
+   - **Latihan:** each komisi block in a service has a rehearsal button. It shows the time and place once set (for example *Latihan · Sab, 5 Des · 15:00 @ Aula*); tap it to set or change it.
+6. **Formasi khusus** (special occasions only): when Admin marks a service with *Formasi khusus*, each komisi block gets an **Atur formasi** button. Add or remove posisi for that one service, for example *Singer 3* at Christmas. The komisi's normal posisi don't change. A posisi like *Singer 3* is offered to people allowed *Singer 1* or *Singer 2*.
 
 GraceFlow warns you about clashes, such as one person in two places at the same time.
 
 ### Peran (Posisi & anggota)
 Each of your komisi appears as a card.
-- **Tap the card** to edit its posisi (for example Worship Leader, Singer 1, Keyboard). Hold and drag, or use the arrows, to set the order. The slots in Atur Jadwal follow this order.
+- **Tap the card** to edit its posisi (for example Worship Leader, Singer 1, Keyboard). Hold and drag, or use the arrows, to set the order. The slots in Atur Jadwal follow this order. While typing a posisi name, suggestions from your church's existing posisi appear (and the next number, such as *Singer 3*).
 - **Anggota** opens the member list:
   - search members by name;
   - **Tambah anggota** adds an existing church member to this komisi;
@@ -113,7 +115,7 @@ New accounts are created by the Admin or through the invite code.
 
 | Tab | What you do there |
 |---|---|
-| **Kalender** | Create and edit services: name, day, time, place, session, notes, prayer/briefing, special labels. Browse month by month. |
+| **Kalender** | Create and edit services: name, day, time, place, session, notes, prayer/briefing, **Label acara** (the event name everyone sees, e.g. *Natal*). Tick **Formasi khusus** for special occasions to change a komisi's posisi for that service only. **Jenis ibadah** manages the regular service types (e.g. *Umum 1*, *Umum 2*, *Youth*): their defaults fill in new services, and servants can switch a whole type OFF. The first time, tap **Buat & hubungkan otomatis** to create types from existing services (by name + session). |
 | **Pelayan** | Manage servants: create accounts (with a starting password), set role (*Hak akses*), komisi and posisi, and activate or deactivate people. |
 | **Komisi** | Create komisi, set name and colour, and sort their order. |
 | **Gereja** | Church profile (name, city), church colour, and **Undang anggota**: the invite code is closed by default. Tap **Buka kode undangan** and choose 1 jam, 1 hari or 7 hari to open a fresh code. It closes by itself when the time is up, or tap **Tutup kode sekarang**. |

@@ -237,16 +237,19 @@ function MembersModal({ ministry, onClose }: { ministry: Ministry; onClose: () =
   };
 
   return (
-    <Modal open onClose={onClose} title={tr("Anggota {name}", { name: ministry.name })}>
+    <Modal open onClose={onClose} title={tr("Anggota {name}", { name: ministry.name })} stableHeight>
       <Button className="w-full mb-4" onClick={() => setPicking(true)} disabled={!candidates.length}>
         <Plus size={16} /> {tr("Tambah anggota")}
       </Button>
       {!candidates.length && <p className="text-[length:calc(13px*var(--fs))] text-ink-soft -mt-2 mb-4">{tr("Semua jemaat yang aktif sudah menjadi anggota.")}</p>}
 
-      {members.length > 0 && <SearchField value={q} onChange={setQ} placeholder={tr("Cari anggota…")} className="mb-3" />}
-      <p className="text-sm font-medium text-ink-soft mb-2">
-        {q.trim() ? tr("{n} dari {n2} anggota", { n: shown.length, n2: members.length }) : tr("{n} anggota", { n: members.length })}
-      </p>
+      {/* search + count stay pinned at the top while the list scrolls */}
+      <div className="sticky top-0 z-10 -mx-5 px-5 pt-2 pb-1 bg-card">
+        {members.length > 0 && <SearchField value={q} onChange={setQ} placeholder={tr("Cari anggota…")} className="mb-3" />}
+        <p className="text-sm font-medium text-ink-soft mb-2">
+          {q.trim() ? tr("{n} dari {n2} anggota", { n: shown.length, n2: members.length }) : tr("{n} anggota", { n: members.length })}
+        </p>
+      </div>
       {members.length > 0 && shown.length === 0 && (
         <p className="text-[length:calc(14px*var(--fs))] text-ink-soft rounded-xl bg-surface px-3 py-2.5">{tr("Tidak ada anggota bernama “")}{q.trim()}”.</p>
       )}

@@ -18,7 +18,9 @@ export function AssignModal({ slot, onClose }: { slot: Slot; onClose: () => void
   } = useAssignSlot(slot, onClose);
 
   return (
-    <Modal open onClose={onClose} title={`${slot.position} · ${slot.service.title}`}>
+    <Modal open onClose={onClose} title={`${slot.position} · ${slot.service.title}`} stableHeight>
+      {/* date + search stay pinned at the top while the list scrolls */}
+      <div className="sticky -top-5 z-10 -mx-5 -mt-5 px-5 pt-5 pb-1 bg-card">
       <div className="flex items-start gap-2 mb-3">
         <p className="flex-1 text-[length:calc(13px*var(--fs))] text-ink-soft">{formatDateLong(slot.service.date)} {tr("· diurutkan dari yang tersedia & paling jarang melayani bulan ini.")}</p>
         {!searchOpen && (
@@ -47,6 +49,7 @@ export function AssignModal({ slot, onClose }: { slot: Slot; onClose: () => void
           {searching && <p className="text-[length:calc(12px*var(--fs))] text-ink-soft mt-1.5">{tr("Mencari di semua anggota")} {slot.ministry.name}.</p>}
         </div>
       )}
+      </div>
       {sub && !current && (
         <div className="rounded-xl bg-warning-soft text-warning-ink text-[length:calc(13px*var(--fs))] px-3 py-2 mb-3">
           <b>{decliner?.name ?? tr("Pelayan")}</b> {tr("berhalangan")}{sub.reason ? ` (“${sub.reason}”)` : ""} {tr("dan sudah dikeluarkan dari slot ini. Pilih pengganti yang tersedia. Dia akan diminta konfirmasi.")}

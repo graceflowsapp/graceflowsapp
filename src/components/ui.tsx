@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { haptic } from "@/lib/feedback";
 import { tr } from "@/lib/i18n";
@@ -117,7 +117,48 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
   );
 }
 
-export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+/**
+ * Keeps a sheet from shrinking while it is open (e.g. while a search filters its list), so the top — and the search
+ * field in it — stays where it was instead of dropping down. It may still grow. Capped to 90dvh so it fits with the
+ * keyboard open.
+ */
+export function useStableHeight<T extends HTMLElement>(open: boolean) {
+  const ref = useRef<T>(null);
+  const [h, setH] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!open) {
+      setH(null);
+      return;
+    }
+    const el = ref.current;
+    if (!el) return;
+    // remember the tallest the sheet has been while open: it may grow (e.g. "show all"), never shrink
+    const grow = () => setH((prev) => Math.max(prev ?? 0, el.offsetHeight));
+    grow();
+    const ro = new ResizeObserver(grow);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [open]);
+  return { ref, style: h ? { minHeight: `min(${h}px, 90dvh)` } : undefined };
+}
+
+export function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  wide,
+  stableHeight,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  wide?: boolean;
+  /** don't shrink while open (lists with a search field) */
+  stableHeight?: boolean;
+}) {
+  const stable = useStableHeight<HTMLDivElement>(open && !!stableHeight);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -132,6 +173,8 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-[2px] animate-[gf-fade_.2s_ease-out]" onClick={onClose}>
       <div
+        ref={stable.ref}
+        style={stable.style}
         className={cn(
           "w-full bg-card rounded-t-3xl sm:rounded-3xl max-h-[90dvh] flex flex-col shadow-xl animate-[gf-sheet_.32s_cubic-bezier(.2,.9,.3,1)] sm:animate-[gf-pop_.24s_ease-out]",
           wide ? "sm:max-w-2xl" : "sm:max-w-md",

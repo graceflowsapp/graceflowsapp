@@ -5,14 +5,15 @@ import { ServiceLabel, StatusBadge, serviceLine } from "@/components/duty";
 import { GroupFillModal } from "@/components/groups";
 import { useApp } from "@/components/providers";
 import { Avatar, Badge, Card, cn } from "@/components/ui";
-import { formatDateLong } from "@/lib/dates";
+import { formatDateLong, formatDateTimeLocal } from "@/lib/dates";
 import { tr } from "@/lib/i18n";
-import { availabilityNotes, slotsForService } from "@/lib/scheduling";
+import { availabilityNotes, isSpecial, slotsForService } from "@/lib/scheduling";
 import type { Service, Slot } from "@/lib/types";
-import { ChevronDown, MapPin, Music2, UserX, Users } from "lucide-react";
+import { ChevronDown, MapPin, Music2, UserX, Users, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { NoteLines } from "./NoteLines";
 import { RehearsalModal } from "./RehearsalModal";
+import { FormationModal } from "./FormationModal";
 
 /**
  * One service as a section that opens and closes (Ibadah RBK, Ibadah PBK, …). Inside: every komisi that serves
@@ -52,6 +53,7 @@ export function ServiceSection({
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-semibold">{serviceLine(service)}</span>
             <ServiceLabel label={service.label} />
+            {isSpecial(service) && <FormationBadge />}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[length:calc(12px*var(--fs))] text-ink-soft">
             {service.location && (
@@ -103,6 +105,8 @@ function MinistrySlots({ service, ministryId, onPick }: { service: Service; mini
   const ministry = ministries.find((m) => m.id === ministryId);
   const groups = ministry?.groups ?? [];
   const [fillGroup, setFillGroup] = useState(false);
+  const [formationOpen, setFormationOpen] = useState(false);
+  const customHere = !!service.customPositions?.[ministryId];
   const filled = slots.filter((x) => x.assignment?.userId).length;
   const confirmed = slots.filter((x) => x.assignment?.userId && x.assignment.status === "confirmed").length;
 
@@ -117,15 +121,40 @@ function MinistrySlots({ service, ministryId, onPick }: { service: Service; mini
           {filled}/{slots.length} {tr("terisi ·")} {confirmed} {tr("hadir")}
         </span>
       </div>
-      <div className="flex items-center gap-2 mb-3">
-        <button onClick={() => setEditRehearsal(true)} className="text-[length:calc(12px*var(--fs))] text-ink-soft flex items-center gap-1 hover:text-brand min-w-0">
-          <Music2 size={12} className="shrink-0" />
-          <span className="truncate">{rehearsal ? tr("Latihan {p}{p2}", { p: rehearsal.at.replace("T", " "), p2: rehearsal.place ? ` @ ${rehearsal.place}` : "" }) : tr("Atur jadwal latihan")}</span>
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        {/* Latihan: a real button, showing the rehearsal when it is set */}
+        <button
+          onClick={() => setEditRehearsal(true)}
+          aria-label={rehearsal ? tr("Ubah latihan {name}", { name: ministry?.name ?? "" }) : tr("Atur latihan {name}", { name: ministry?.name ?? "" })}
+          className={cn(
+            "min-w-0 max-w-full inline-flex items-center gap-1.5 min-h-9 rounded-full border px-3.5 text-[length:calc(14px*var(--fs))] font-semibold active:scale-[.97] transition",
+            rehearsal ? "border-brand/40 bg-brand-soft text-brand" : "border-dashed border-line text-ink hover:border-brand hover:text-brand",
+          )}
+        >
+          <Music2 size={15} className="shrink-0" />
+          <span className="truncate">
+            {rehearsal
+              ? tr("Latihan · {when}{place}", { when: formatDateTimeLocal(rehearsal.at), place: rehearsal.place ? ` @ ${rehearsal.place}` : "" })
+              : tr("Atur latihan")}
+          </span>
         </button>
+        {/* Formasi: only on special-occasion services */}
+        {isSpecial(service) && (
+          <button
+            onClick={() => setFormationOpen(true)}
+            aria-label={tr("Formasi {name}", { name: ministry?.name ?? "" })}
+            className={cn(
+              "shrink-0 inline-flex items-center gap-1.5 min-h-9 rounded-full border-2 px-3.5 text-[length:calc(14px*var(--fs))] font-semibold active:scale-[.97] transition",
+              customHere ? "border-brand text-brand bg-card" : "border-dashed border-brand/60 text-brand hover:bg-brand-soft",
+            )}
+          >
+            <SlidersHorizontal size={15} /> {customHere ? tr("Formasi khusus · Ubah") : tr("Atur formasi")}
+          </button>
+        )}
         {groups.length > 0 && (
           <button
             onClick={() => setFillGroup(true)}
-            className="ml-auto shrink-0 inline-flex items-center gap-1.5 min-h-9 rounded-full border border-brand/40 bg-brand-soft text-brand px-3.5 text-[length:calc(14px*var(--fs))] font-semibold active:scale-[.97] transition"
+            className="shrink-0 inline-flex items-center gap-1.5 min-h-9 rounded-full border border-brand/40 bg-brand-soft text-brand px-3.5 text-[length:calc(14px*var(--fs))] font-semibold active:scale-[.97] transition"
           >
             <Users size={15} /> {tr("Isi dengan grup")}
           </button>
@@ -181,6 +210,19 @@ function MinistrySlots({ service, ministryId, onPick }: { service: Service; mini
       </ul>
       {editRehearsal && <RehearsalModal service={service} ministryId={ministryId} onClose={() => setEditRehearsal(false)} />}
       {fillGroup && ministry && <GroupFillModal service={service} ministry={ministry} onClose={() => setFillGroup(false)} />}
+      {formationOpen && ministry && <FormationModal service={service} ministry={ministry} onClose={() => setFormationOpen(false)} />}
     </div>
+  );
+}
+
+/**
+ * "Formasi khusus" (the line-up of this service was opened for changes). Deliberately unlike the event label
+ * (amber ✨ "Natal" etc., which every servant sees): teal, outlined, sliders icon, only in Atur Jadwal / Admin.
+ */
+function FormationBadge() {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-brand/60 text-brand px-2 py-0.5 text-[length:calc(11px*var(--fs))] font-semibold">
+      <SlidersHorizontal size={11} /> {tr("Formasi khusus")}
+    </span>
   );
 }

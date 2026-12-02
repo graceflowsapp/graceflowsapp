@@ -18,7 +18,7 @@ import {
 } from "@/backend/session";
 import { setChurchAccent } from "@/lib/theme";
 import { switchChurch as switchChurchAction } from "@/backend/tenancy";
-import type { Account, AppNotification, Assignment, Church, Ministry, Service, UserProfile } from "@/lib/types";
+import type { Account, AppNotification, Assignment, Church, Ministry, Service, UserProfile, ServiceType } from "@/lib/types";
 
 
 
@@ -36,6 +36,8 @@ interface AppState {
   users: UserProfile[];
   ministries: Ministry[];
   services: Service[];
+  /** Jenis ibadah, in Admin's order */
+  serviceTypes: ServiceType[];
   assignments: Assignment[];
   notifications: AppNotification[];
   switchChurch(id: string): Promise<void>;
@@ -62,6 +64,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [ministries, setMinistries] = useState<Ministry[]>([]);
   const [services, setServices] = useState<Service[]>([]);
+  const [serviceTypes, setServiceTypes] = useState<ServiceType[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
@@ -134,6 +137,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setUsers([]);
       setMinistries([]);
       setServices([]);
+      setServiceTypes([]);
       setAssignments([]);
       setNotifications([]);
       return;
@@ -145,6 +149,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       ministries: setMinistries,
       services: setServices,
+      serviceTypes: setServiceTypes,
       assignments: setAssignments,
       notifications: setNotifications,
     });
@@ -181,6 +186,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       users: users.filter((u) => !u.deleted),
       ministries,
       services,
+      serviceTypes,
       assignments,
       notifications,
       async switchChurch(id) {
@@ -202,7 +208,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       logout,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authReady, uid, account, churchMap, church, activeChurchId, loadedChurch, users, ministries, services, assignments, notifications, loginDemo, logout]);
+  }, [authReady, uid, account, churchMap, church, activeChurchId, loadedChurch, users, ministries, services, serviceTypes, assignments, notifications, loginDemo, logout]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

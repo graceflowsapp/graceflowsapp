@@ -1,5 +1,6 @@
 "use client";
 
+import { typeSchedule } from "@/lib/serviceTypes";
 import { useMemo, useState } from "react";
 import { CalendarOff, Moon } from "lucide-react";
 import { useApp } from "@/components/providers";
@@ -7,7 +8,7 @@ import { Badge, Card, Empty, Field, Toggle, cn, inputCls, toast } from "@/compon
 import { ServiceLabel } from "@/components/duty";
 import { respondAttendance, updateProfile } from "@/backend/actions";
 import { formatDateLong, formatDateShort, toISODate, todayISO } from "@/lib/dates";
-import { isAvailableNow, isAvailableOn, isPositionOn, positionKey, rolesFor } from "@/lib/scheduling";
+import { isAvailableNow, isAvailableOn, isPositionOn, positionKey, rolesFor, isTypeOff } from "@/lib/scheduling";
 import type { Service } from "@/lib/types";
 import { ask } from "@/lib/feedback";
 import { tr } from "@/lib/i18n";
@@ -16,7 +17,7 @@ const SEASONS = ["Ujian Kampus", "Cuti", "Di Luar Kota", "Sakit / Pemulihan", "F
 const WEEKS_AHEAD = 8;
 
 export default function AvailabilityPage() {
-  const { me, services, ministries, assignments, users } = useApp();
+  const { me, services, ministries, assignments, users, serviceTypes } = useApp();
   const [busyId, setBusyId] = useState<string | null>(null);
   const today = todayISO();
 
@@ -39,6 +40,42 @@ export default function AvailabilityPage() {
   }
 
   const offServices = me.unavailableServices ?? [];
+  const offTypes = me.unavailableTypes ?? [];
+  // types I can serve in: one of my komisi serves there (by default, or in an upcoming service of that type)
+  const myTypes = serviceTypes.filter(
+    (t) => t.ministries.some((m) => me.ministries.includes(m)) || upcoming.some((s) => s.typeId === t.id),
+  );
+
+  const toggleType = async (typeId: string, on: boolean) => {
+    // upcoming duties in services of this type
+    const duties = assignments.filter((a) => {
+      const s = services.find((x) => x.id === a.serviceId);
+      return a.userId === me.id && s?.typeId === typeId && s.date >= today && a.status !== "declined";
+    });
+    if (!on && duties.length) {
+      const ok = await ask({
+        title: tr("Kamu sudah dijadwalkan"),
+        message: tr("Kamu punya {n} tugas mendatang di jenis ibadah ini. Mematikan berarti kamu berhalangan di tugas-tugas itu, dan koordinator akan diberi tahu.", { n: duties.length }),
+        confirmText: tr("Ya, berhalangan"),
+        cancelText: tr("Tetap ON"),
+        tone: "warning",
+      });
+      if (!ok) return;
+    }
+    setBusyId(typeId);
+    try {
+      await updateProfile(me.id, { unavailableTypes: on ? offTypes.filter((x) => x !== typeId) : [...new Set([...offTypes, typeId])] });
+      if (!on) {
+        for (const a of duties) {
+          const s = services.find((x) => x.id === a.serviceId)!;
+          await respondAttendance({ a, me, service: s, status: "declined", reason: tr("OFF untuk jenis ibadah ini"), users });
+        }
+      }
+      toast(on ? tr("ON — bisa melayani") : duties.length ? tr("OFF — koordinator sudah diberi tahu") : tr("OFF — kamu tidak akan dijadwalkan"));
+    } finally {
+      setBusyId(null);
+    }
+  };
   const disabled = me.disabledPositions ?? [];
   const generalOn = isAvailableNow(me);
   const roles = rolesFor(me, ministries);
@@ -117,6 +154,29 @@ export default function AvailabilityPage() {
         )}
       </Card>
 
+      {/* Per jenis ibadah (every service of that type) */}
+      {myTypes.length > 0 && (
+        <>
+          <h2 className="font-semibold mt-7">{tr("Ketersediaan Jenis Ibadah")}</h2>
+          <p className="text-[length:calc(13px*var(--fs))] text-ink-soft mb-3">{tr("Matikan (OFF) jenis ibadah yang tidak bisa kamu layani sama sekali, mis. Umum Pagi. Berlaku untuk semua jadwalnya, termasuk jadwal yang dibuat nanti.")}</p>
+          <Card className="divide-y divide-line">
+            {myTypes.map((t) => (
+              <div key={t.id} className="px-4 py-3.5">
+                <Row
+                  title={t.name}
+                  subtitle={typeSchedule(t)}
+                  on={!offTypes.includes(t.id)}
+                  onLabel={tr("ON (Bisa Melayani)")}
+                  offLabel={tr("OFF (Setiap minggu)")}
+                  disabled={busyId === t.id}
+                  onChange={(v) => toggleType(t.id, v)}
+                />
+              </div>
+            ))}
+          </Card>
+        </>
+      )}
+
       {/* Per service */}
       <h2 className="font-semibold mt-7">{tr("Ketersediaan Jadwal Ibadah")}</h2>
       <p className="text-[length:calc(13px*var(--fs))] text-ink-soft mb-3">{tr("Matikan (OFF) jika kamu berhalangan hadir pada ibadah tertentu.")}</p>
@@ -128,6 +188,7 @@ export default function AvailabilityPage() {
         <Card className="divide-y divide-line">
           {upcoming.map((s) => {
             const seasonOff = !isAvailableOn(me, s.date);
+            const typeOff = isTypeOff(me, s);
             const duties = myDutiesIn(s);
             return (
               <div key={s.id} className="px-4 py-3.5">
@@ -138,10 +199,10 @@ export default function AvailabilityPage() {
                     </span>
                   }
                   subtitle={tr("{p} • Pkl {time}{p2}", { p: formatDateLong(s.date), time: s.time, p2: s.location ? ` • ${s.location}` : "" })}
-                  on={!seasonOff && !offServices.includes(s.id)}
+                  on={!seasonOff && !typeOff && !offServices.includes(s.id)}
                   onLabel={tr("ON (Bisa Melayani)")}
-                  offLabel={seasonOff ? tr("OFF (Status umum)") : tr("OFF (Berhalangan)")}
-                  disabled={seasonOff || busyId === s.id}
+                  offLabel={seasonOff ? tr("OFF (Status umum)") : typeOff ? tr("OFF (Jenis ibadah)") : tr("OFF (Berhalangan)")}
+                  disabled={seasonOff || typeOff || busyId === s.id}
                   onChange={(v) => toggleService(s, v)}
                 />
                 {duties.length > 0 && (

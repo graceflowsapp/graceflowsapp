@@ -192,6 +192,7 @@ const SUB: Record<CollectionName, string> = {
   users: "members",
   ministries: "ministries",
   services: "services",
+  serviceTypes: "serviceTypes",
   assignments: "assignments",
   notifications: "notifications",
 };

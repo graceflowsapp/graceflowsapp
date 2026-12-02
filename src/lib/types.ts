@@ -56,6 +56,8 @@ export interface UserProfile {
   unavailableUntil?: string;
   /** Service ids this person switched OFF on the Ketersediaan page */
   unavailableServices?: string[];
+  /** Jenis ibadah (ServiceType ids) this person switched OFF entirely — every service of that type */
+  unavailableTypes?: string[];
   /** Roles switched OFF, as `${ministryId}:${position}` */
   disabledPositions?: string[];
   /** false = account deactivated by Superadmin (cannot sign in, never scheduled) */
@@ -95,8 +97,30 @@ export interface Rehearsal {
   place?: string;
 }
 
+/**
+ * A kind of regular service, e.g. "Umum 1", "Umum 2", "Youth" (churches/{cid}/serviceTypes), managed by Admin.
+ * Holds the defaults for new services; members can switch a whole type OFF in Ketersediaan.
+ */
+export interface ServiceType {
+  id: string;
+  /** what people see, e.g. "Umum 1" */
+  name: string;
+  /** defaults for new services of this type */
+  title: string;
+  session?: string;
+  /** 0 = Sunday … 6 = Saturday; null = no fixed day */
+  weekday?: number | null;
+  time: string;
+  briefingTime?: string;
+  location?: string;
+  ministries: string[];
+  order: number;
+}
+
 export interface Service {
   id: string;
+  /** Jenis ibadah (ServiceType id); null/missing = a one-off service */
+  typeId?: string | null;
   date: string; // YYYY-MM-DD
   time: string; // HH:mm
   title: string; // "Ibadah Umum"
@@ -106,6 +130,11 @@ export interface Service {
   briefingTime?: string; // HH:mm — jam doa / briefing
   ministries: string[]; // ministry ids that serve in this service
   rehearsals?: Record<string, Rehearsal>; // per ministry id
+  /** Special occasion (Natal, Paskah, …), set by Admin: only then may coordinators change the posisi of their komisi. */
+  special?: boolean;
+  /** "Formasi khusus": posisi per komisi for THIS service only (e.g. more singers at Christmas).
+   *  Missing = every komisi uses its normal posisi (the template). The komisi template itself never changes. */
+  customPositions?: Record<string, string[]>;
   notes?: string;
 }
 
@@ -160,6 +189,7 @@ export type CollectionName =
   | "users"
   | "ministries"
   | "services"
+  | "serviceTypes"
   | "assignments"
   | "notifications";
 
