@@ -2,28 +2,30 @@
 
 @theme {
   /* Brand (can be overridden at runtime by the custom accent colour, see src/lib/theme.ts) */
-  --color-brand: #0f766e;
-  --color-brand-dark: #0b514c;
-  --color-brand-soft: #dff5f1;
+  /* Muted blue accent (can be overridden at runtime by the church / personal accent, see src/lib/theme.ts) */
+  --color-brand: #3d5a80;
+  --color-brand-dark: #2c4360;
+  --color-brand-soft: #eaeff5;
 
-  /* Status */
-  --color-success: #27856f;
-  --color-success-soft: #e3f3ee;
-  --color-danger: #dc5b5b;
-  --color-danger-soft: #fceaea;
-  --color-danger-ink: #b23e3e; /* darker shade for small text on danger-soft */
-  --color-warning: #d59b3c;
-  --color-warning-soft: #fbf1df;
-  --color-warning-ink: #8a5d17; /* darker shade for small text on warning-soft */
+  /* Status: muted, so they whisper instead of shout */
+  --color-success: #3f7a5a;
+  --color-success-soft: #e8f1eb;
+  --color-danger: #b4493f;
+  --color-danger-soft: #f7e9e6;
+  --color-danger-ink: #9a3a31;
+  --color-warning: #b07a2a;
+  --color-warning-soft: #f6eedf;
+  --color-warning-ink: #7d5418;
 
-  /* Neutrals */
-  --color-ink: #17302d;
-  --color-ink-soft: #5f7370;
-  --color-line: #e3ebe9;
-  --color-surface: #f4f8f7; /* page background */
-  --color-card: #ffffff; /* cards, sheets, inputs */
+  /* Warm neutrals: warm white, charcoal, soft gray */
+  --color-ink: #1f2124;
+  --color-ink-soft: #6e6c68;
+  --color-line: #e7e3dc;
+  --color-surface: #faf8f4; /* page background (warm white) */
+  --color-card: #fffdfa; /* sheets, inputs, the few containers left */
 
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-serif), ui-serif, Georgia, serif;
 
   /* Text sizes follow the "Ukuran teks" setting (Profil → Tampilan): --fs on <html>, 1 = normal.
      Arbitrary sizes in the code use text-[length:calc(Npx*var(--fs))] for the same reason. */
@@ -47,24 +49,24 @@
 /* ---------- Dark mode (set by src/lib/theme.ts on <html data-theme="dark">) ---------- */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-brand: #1a9e8f;
-  --color-brand-dark: #148274;
-  --color-brand-soft: color-mix(in oklab, var(--color-brand) 22%, var(--color-card));
+  --color-brand: #8fa9cc;
+  --color-brand-dark: #7592b8;
+  --color-brand-soft: color-mix(in oklab, var(--color-brand) 16%, var(--color-card));
 
-  --color-success: #3aa889;
-  --color-success-soft: #173a31;
-  --color-danger: #e06b6b;
-  --color-danger-soft: #3d2222;
-  --color-danger-ink: #f19a9a;
-  --color-warning: #d9a548;
-  --color-warning-soft: #3a2f1a;
-  --color-warning-ink: #ecc579;
+  --color-success: #7fb495;
+  --color-success-soft: #1f2a23;
+  --color-danger: #e08a7f;
+  --color-danger-soft: #33211f;
+  --color-danger-ink: #eda79d;
+  --color-warning: #d6ac62;
+  --color-warning-soft: #30281b;
+  --color-warning-ink: #e6c48a;
 
-  --color-ink: #e4eeec;
-  --color-ink-soft: #93a6a3;
-  --color-line: #263532;
-  --color-surface: #0e1615;
-  --color-card: #162120;
+  --color-ink: #ecebe7;
+  --color-ink-soft: #9c9a95;
+  --color-line: #2b2a28;
+  --color-surface: #151514;
+  --color-card: #1c1b1a;
 }
 
 html,

@@ -1188,7 +1188,7 @@ function ChurchSettings() {
                 aria-pressed={selected}
                 onClick={() => updateChurch(church.id, { accent: a.value })}
                 className={cn("h-9 w-9 rounded-full ring-offset-2 ring-offset-card", selected && "ring-2 ring-ink")}
-                style={{ background: a.value ?? "#0f766e" }}
+                style={{ background: a.value ?? "#3d5a80" }}
               />
             );
           })}
@@ -1197,7 +1197,7 @@ function ChurchSettings() {
             className="relative h-9 w-9 rounded-full overflow-hidden border border-line cursor-pointer"
             style={{ background: "conic-gradient(#ef4444, #f59e0b, #22c55e, #06b6d4, #6366f1, #d946ef, #ef4444)" }}
           >
-            <input type="color" className="absolute inset-0 opacity-0 cursor-pointer" value={church.accent ?? "#0f766e"} onChange={(e) => updateChurch(church.id, { accent: e.target.value })} aria-label={tr("Warna kustom")} />
+            <input type="color" className="absolute inset-0 opacity-0 cursor-pointer" value={church.accent ?? "#3d5a80"} onChange={(e) => updateChurch(church.id, { accent: e.target.value })} aria-label={tr("Warna kustom")} />
           </label>
         </div>
       </Card>

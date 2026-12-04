@@ -47,7 +47,7 @@ function DemoLogin() {
       {DEMO_CHURCHES.map((c) => (
         <div key={c.id} className="mb-5">
           <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft mb-2 flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ background: c.accent ?? "#0f766e" }} />
+            <span className="h-2.5 w-2.5 rounded-full" style={{ background: c.accent ?? "#3d5a80" }} />
             {c.name}
           </p>
           <div className="space-y-2">

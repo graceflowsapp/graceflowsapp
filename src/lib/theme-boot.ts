@@ -7,8 +7,8 @@ export const CHURCH_ACCENT_KEY = "graceflow-church-accent";
 /** Font scale per text-size setting (sets --fs on <html>, see globals.css). */
 export const TEXT_SCALE: Record<string, number> = { sm: 0.9, md: 1, lg: 1.12, xl: 1.25 };
 
-export const SURFACE_LIGHT = "#f4f8f7";
-export const SURFACE_DARK = "#0e1615";
+export const SURFACE_LIGHT = "#faf8f4";
+export const SURFACE_DARK = "#151514";
 
 /**
  * Inline script for <head>: applies the saved theme before first paint so dark-mode users

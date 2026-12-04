@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { CalendarCheck, ChevronRight, HandHeart, Moon, Repeat2 } from "lucide-react";
+import { CalendarCheck, ChevronRight, Moon } from "lucide-react";
 import { useApp } from "@/components/providers";
-import { Avatar, Button, Card, Empty, SectionTitle, toast } from "@/components/ui";
-import { DutyCard, StatusBadge, useMyDuties } from "@/components/duty";
+import { Avatar, Button, Empty, PageHeader, SectionTitle, toast } from "@/components/ui";
+import { DateTile, DutyCard, StatusBadge, useMyDuties } from "@/components/duty";
 import { acceptSwap, rejectSwap, takeSubstitute } from "@/backend/actions";
 import { formatDateLong, formatDateShort, todayISO } from "@/lib/dates";
 import { canFill, findConflicts, isAvailableNow, statsFor } from "@/lib/scheduling";
@@ -59,19 +59,20 @@ export default function HomePage() {
   const pendingLater = upcoming.slice(1).filter((d) => (d.assignment.status ?? "pending") === "pending").length;
   const verse = VERSES[new Date().getDate() % VERSES.length];
 
+  const firstName = me.name.split(" ").slice(0, 2).join(" ");
+  const summary = upcoming.length
+    ? stats.thisMonth > 0
+      ? tr("Kamu melayani {n} kali bulan ini. Terima kasih sudah hadir untuk jemaat.", { n: stats.thisMonth })
+      : tr("Jadwal pelayananmu ada di bawah.")
+    : tr("Belum ada tugas. Waktunya beristirahat dan beribadah bersama jemaat.");
+
   return (
-    <div className="space-y-5">
-      <div className="flex items-center gap-3">
-        <Avatar name={me.name} src={me.photoUrl} size={40} />
-        <div className="min-w-0">
-          <p className="text-[length:calc(13px*var(--fs))] text-ink-soft leading-tight">{greeting()},</p>
-          <h1 className="text-lg font-bold leading-tight truncate">{me.name.split(" ").slice(0, 2).join(" ")}</h1>
-        </div>
-      </div>
+    <div>
+      <PageHeader title={`${greeting()}, ${firstName}`} description={summary} />
 
       {!available && (
-        <Link href="/ketersediaan" className="press flex items-center gap-2.5 rounded-xl bg-warning-soft text-warning-ink px-3 py-2.5 text-[length:calc(13px*var(--fs))]">
-          <Moon size={16} className="shrink-0" />
+        <Link href="/ketersediaan" className="mb-6 flex items-center gap-2.5 border-l-2 border-warning pl-3 py-1 text-[length:calc(14px*var(--fs))] text-warning-ink">
+          <Moon size={16} strokeWidth={1.6} className="shrink-0" />
           <span className="flex-1">
             {tr("Kamu sedang OFF")} · {me.unavailableReason || tr("tidak tersedia")}
             {me.unavailableUntil && ` s/d ${formatDateShort(me.unavailableUntil)}`}
@@ -81,44 +82,33 @@ export default function HomePage() {
       )}
 
       {swapRequests.length > 0 && (
-        <section>
+        <section className="mb-8">
           <SectionTitle>{tr("Permintaan tukar jadwal")}</SectionTitle>
-          <div className="space-y-2">
+          <ul className="divide-y divide-line">
             {swapRequests.map(({ a, s }) => {
               const from = users.find((u) => u.id === a.swapRequest!.from);
               const m = ministries.find((x) => x.id === a.ministryId);
               const clash = findConflicts(me.id, s, services, assignments, a.id);
               return (
-                <Card key={a.id} className="p-3 border-brand/40">
+                <li key={a.id} className="py-4">
                   <div className="flex items-start gap-3">
-                    <Avatar name={from?.name} src={from?.photoUrl} size={34} />
+                    <Avatar name={from?.name} src={from?.photoUrl} size={36} />
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm">
+                      <p className="text-[length:calc(15px*var(--fs))]">
                         <b>{from?.name ?? tr("Seseorang")}</b> {tr("minta kamu menggantikan")}
-                      </div>
-                      <div className="text-[length:calc(12px*var(--fs))] text-ink-soft">
+                      </p>
+                      <p className="text-[length:calc(13px*var(--fs))] text-ink-soft">
                         {a.position} · {m?.name} · {formatDateShort(s.date)} {s.time}
-                      </div>
-                      {a.swapRequest?.reason && <div className="text-[length:calc(12px*var(--fs))] text-ink-soft italic">“{a.swapRequest.reason}”</div>}
-                      {clash.length > 0 && <div className="text-[length:calc(12px*var(--fs))] text-danger-ink mt-0.5">{tr("Kamu sudah bertugas di waktu yang sama.")}</div>}
+                      </p>
+                      {a.swapRequest?.reason && <p className="text-[length:calc(13px*var(--fs))] text-ink-soft italic">“{a.swapRequest.reason}”</p>}
+                      {clash.length > 0 && <p className="text-[length:calc(13px*var(--fs))] text-danger-ink mt-0.5">{tr("Kamu sudah bertugas di waktu yang sama.")}</p>}
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 mt-2.5">
+                  <div className="flex gap-2 mt-3 pl-12">
                     <Button
-                      variant="secondary"
+                      variant="primary"
                       size="sm"
-                      onClick={async () => {
-                        if (!(await ask({ title: tr("Tolak permintaan tukar?"), message: tr("{p} akan diminta mencari pengganti lain.", { p: from?.name ?? tr("Dia") }), confirmText: tr("Tolak"), tone: "danger" }))) return;
-                        await rejectSwap(a, me, s);
-                        haptic("warning");
-                        toast(tr("Permintaan ditolak"));
-                      }}
-                    >
-                      {tr("Tolak")}
-                    </Button>
-                    <Button
-                      variant="success"
-                      size="sm"
+                      className="flex-1"
                       onClick={async () => {
                         if (
                           !(await ask({
@@ -133,55 +123,90 @@ export default function HomePage() {
                         celebrate(tr("Terima kasih sudah menolong!"));
                       }}
                     >
-                      <Repeat2 size={14} /> {tr("Terima")}
+                      {tr("Terima")}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="flex-1"
+                      onClick={async () => {
+                        if (!(await ask({ title: tr("Tolak permintaan tukar?"), message: tr("{p} akan diminta mencari pengganti lain.", { p: from?.name ?? tr("Dia") }), confirmText: tr("Tolak"), tone: "danger" }))) return;
+                        await rejectSwap(a, me, s);
+                        haptic("warning");
+                        toast(tr("Permintaan ditolak"));
+                      }}
+                    >
+                      {tr("Tolak")}
                     </Button>
                   </div>
-                </Card>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </section>
       )}
 
       <section>
         <SectionTitle>{tr("Tugas berikutnya")}</SectionTitle>
-        {upcoming[0] ? (
-          <DutyCard duty={upcoming[0]} highlight />
-        ) : (
-          <Card>
-            <Empty icon={<CalendarCheck size={20} />} title={tr("Belum ada tugas terjadwal")} body={tr("Waktunya istirahat dan menikmati ibadah bersama jemaat.")} />
-          </Card>
-        )}
+        <div className="pt-4">
+          {upcoming[0] ? (
+            <DutyCard duty={upcoming[0]} highlight />
+          ) : (
+            <Empty icon={<CalendarCheck size={22} strokeWidth={1.5} />} title={tr("Belum ada tugas terjadwal")} />
+          )}
+        </div>
         {pendingLater > 0 && (
-          <Link href="/jadwal" className="press mt-2 flex items-center gap-2.5 rounded-xl border border-line bg-card px-3 py-2.5 text-[length:calc(13px*var(--fs))]">
-            <span className="h-6 min-w-6 px-1 rounded-full bg-warning-soft text-warning-ink grid place-items-center font-bold text-xs">{pendingLater}</span>
-            <span className="flex-1">{tr("tugas lain belum kamu konfirmasi")}</span>
-            <ChevronRight size={16} className="text-ink-soft" />
+          <Link href="/jadwal" className="mt-4 flex items-center gap-2 text-[length:calc(14px*var(--fs))] text-brand font-medium">
+            {tr("{n} tugas lain belum kamu konfirmasi", { n: pendingLater })}
+            <ChevronRight size={16} />
           </Link>
         )}
       </section>
 
+      {upcoming.length > 1 && (
+        <section className="mt-10">
+          <SectionTitle action={<Link href="/jadwal" className="text-[length:calc(13px*var(--fs))] text-brand font-medium">{tr("Lihat semua")}</Link>}>{tr("Agenda")}</SectionTitle>
+          <ul className="divide-y divide-line">
+            {upcoming.slice(1, 5).map((d) => (
+              <li key={d.assignment.id}>
+                <Link href="/jadwal" className="flex items-center gap-4 py-3.5">
+                  <DateTile date={d.service.date} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[length:calc(15px*var(--fs))] font-semibold truncate">{d.assignment.position}</p>
+                    <p className="flex items-center gap-1.5 text-[length:calc(13px*var(--fs))] text-ink-soft truncate">
+                      <span className="h-2 w-2 rounded-full shrink-0" style={{ background: d.ministry.color }} />
+                      {d.ministry.name} · {d.service.title} · {d.service.time}
+                    </p>
+                  </div>
+                  <StatusBadge status={d.assignment.status} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {openRequests.length > 0 && (
-        <section>
+        <section className="mt-10">
           <SectionTitle>{tr("Butuh pengganti")}</SectionTitle>
-          <Card className="divide-y divide-line">
+          <ul className="divide-y divide-line">
             {openRequests.map(({ a, s }) => {
               const requester = users.find((u) => u.id === (a.subRequest?.requestedBy ?? a.userId));
               const m = ministries.find((x) => x.id === a.ministryId);
               return (
-                <div key={a.id} className="px-3 py-2.5 flex items-center gap-3">
-                  <Avatar name={requester?.name} src={requester?.photoUrl} size={34} />
+                <li key={a.id} className="py-3.5 flex items-center gap-3">
+                  <Avatar name={requester?.name} src={requester?.photoUrl} size={36} />
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium truncate">
-                      {a.position} <span className="font-normal text-ink-soft">· {formatDateShort(s.date)} {s.time}</span>
-                    </div>
-                    <div className="text-[length:calc(12px*var(--fs))] text-ink-soft truncate">
-                      {requester?.name ?? tr("Seseorang")} · {m?.name}
-                      {a.subRequest?.reason && <i> · {a.subRequest.reason}</i>}
-                    </div>
+                    <p className="text-[length:calc(15px*var(--fs))] font-semibold truncate">
+                      {a.position} <span className="font-normal text-ink-soft">· {formatDateShort(s.date)}</span>
+                    </p>
+                    <p className="text-[length:calc(13px*var(--fs))] text-ink-soft truncate">
+                      {requester?.name ?? tr("Seseorang")} · {m?.name} · {s.time}
+                    </p>
                   </div>
                   <Button
                     size="sm"
+                    variant="secondary"
                     onClick={async () => {
                       if (!(await ask({ title: tr("Gantikan sebagai {position}?", { position: a.position }), message: formatDateLong(s.date), confirmText: tr("Saya bisa") }))) return;
                       await takeSubstitute(a, me, s, users);
@@ -190,57 +215,26 @@ export default function HomePage() {
                   >
                     {tr("Saya bisa")}
                   </Button>
-                </div>
+                </li>
               );
             })}
-          </Card>
+          </ul>
         </section>
       )}
 
-      {upcoming.length > 1 && (
-        <section>
-          <SectionTitle action={<Link href="/jadwal" className="text-xs text-brand font-medium">{tr("Lihat semua")}</Link>}>{tr("Berikutnya")}</SectionTitle>
-          <Card className="divide-y divide-line">
-            {upcoming.slice(1, 4).map((d) => (
-              <Link key={d.assignment.id} href="/jadwal" className="press flex items-center gap-3 px-3 py-2.5">
-                <div className="w-10 shrink-0 text-center leading-tight">
-                  <div className="text-[length:calc(10px*var(--fs))] uppercase text-ink-soft">{formatDateShort(d.service.date).split(",")[0]}</div>
-                  <div className="text-base font-bold">{Number(d.service.date.slice(8))}</div>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium truncate">{d.assignment.position}</div>
-                  <div className="flex items-center gap-1.5 text-[length:calc(12px*var(--fs))] text-ink-soft truncate">
-                    <span className="h-2 w-2 rounded-full shrink-0" style={{ background: d.ministry.color }} />
-                    {d.ministry.name} · {d.service.title} · {d.service.time}
-                  </div>
-                </div>
-                <StatusBadge status={d.assignment.status} />
-              </Link>
-            ))}
-          </Card>
-        </section>
-      )}
-
-      <section>
-        <SectionTitle>{tr("Servant care")}</SectionTitle>
-        <Card className="p-3.5">
-          <div className="flex items-center gap-3">
-            <HandHeart size={18} className="text-danger shrink-0" />
-            <p className="text-sm flex-1">
-              <b>{stats.thisMonth}</b> {tr("tugas bulan ini")}
-              <span className="text-ink-soft"> · {stats.thisMonth >= 5 ? tr("istirahat juga penting") : tr("jaga waktu teduhmu")}</span>
-            </p>
-            {stats.thisMonth >= 5 && (
-              <Link href="/ketersediaan" className="text-xs font-medium text-brand shrink-0">
-                {tr("Atur OFF")}
-              </Link>
-            )}
-          </div>
-          <p className="mt-2.5 pt-2.5 border-t border-line text-[length:calc(13px*var(--fs))] text-ink-soft">
-            “{tr(verse[0])}” <span className="font-medium text-ink whitespace-nowrap">{tr(verse[1])}</span>
+      {/* a quiet word to close the page */}
+      <figure className="mt-14 border-t border-line pt-8">
+        <blockquote className="font-display italic text-[length:calc(22px*var(--fs))] leading-snug text-ink">“{tr(verse[0])}”</blockquote>
+        <figcaption className="mt-2 text-[length:calc(13px*var(--fs))] text-ink-soft">{tr(verse[1])}</figcaption>
+        {stats.thisMonth >= 5 && (
+          <p className="mt-5 text-[length:calc(13px*var(--fs))] text-ink-soft">
+            {tr("Kamu sudah sering melayani bulan ini. Istirahat juga bagian dari pelayanan.")}{" "}
+            <Link href="/ketersediaan" className="text-brand font-medium">
+              {tr("Atur OFF")}
+            </Link>
           </p>
-        </Card>
-      </section>
+        )}
+      </figure>
     </div>
   );
 }

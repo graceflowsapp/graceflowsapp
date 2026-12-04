@@ -365,9 +365,9 @@ export function HelpChatbot() {
           onClick={() => setOpen(true)}
           aria-label={tr("Buka bantuan: tanya cara memakai aplikasi")}
           aria-haspopup="dialog"
-          className="fixed z-40 right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] md:right-6 md:bottom-6 [html[data-install-banner]_&]:bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.75rem)] h-14 w-14 rounded-full bg-brand text-white shadow-lg grid place-items-center hover:bg-brand-dark active:scale-95 transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/40"
+          className="fixed z-40 right-4 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] md:right-6 md:bottom-6 [html[data-install-banner]_&]:bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+9.5rem)] h-11 w-11 rounded-full bg-card text-ink border border-line shadow-[0_2px_10px_rgba(0,0,0,.08)] grid place-items-center hover:text-brand active:scale-95 transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/30"
         >
-          <MessageCircleQuestion size={28} />
+          <MessageCircleQuestion size={20} strokeWidth={1.6} />
         </button>
       )}
 

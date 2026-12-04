@@ -1,125 +1,135 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { CalendarCheck, CalendarDays, ChevronDown, ChevronRight } from "lucide-react";
 import { useApp } from "@/components/providers";
-import { Card, Collapse, Empty, SectionTitle, cn } from "@/components/ui";
-import { DutyCard, ServiceLabel, StatusBadge, TeamModal, serviceLine, useMyDuties, type Duty } from "@/components/duty";
+import { Collapse, Empty, PageHeader, SectionTitle, cn } from "@/components/ui";
+import { DateTile, DutyCard, ServiceLabel, StatusBadge, TeamModal, dayMonth, serviceLine, useMyDuties, type Duty } from "@/components/duty";
 import { LegendDot, MonthCalendar, type DayMark } from "@/components/MonthCalendar";
-import { formatDateLong, formatDateShort, formatMonth, monthKey, todayISO } from "@/lib/dates";
+import { formatDateShort, formatMonth, monthKey, todayISO } from "@/lib/dates";
 import type { Service } from "@/lib/types";
 import { tr } from "@/lib/i18n";
 
+type View = "agenda" | "month";
+
 /**
- * Order of importance: nearest duty → this month → calendar → history.
+ * Agenda (a plain list of my duties, grouped by month) is the default on phones; the month calendar is the default on
+ * wide screens. Both are one tap apart.
  */
 export default function SchedulePage() {
-  const { upcoming, past, all } = useMyDuties();
-  const now = new Date();
-  const thisMonth = monthKey(todayISO());
-  const next = upcoming[0];
-  const monthDuties = all.filter((d) => monthKey(d.service.date) === thisMonth && d.assignment.id !== next?.assignment.id);
+  const { upcoming, past } = useMyDuties();
+  const [view, setView] = useState<View>(() => (typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches ? "month" : "agenda"));
+
+  const byMonth = useMemo(() => {
+    const m = new Map<string, Duty[]>();
+    for (const d of upcoming) {
+      const k = monthKey(d.service.date);
+      m.set(k, [...(m.get(k) ?? []), d]);
+    }
+    return [...m.entries()];
+  }, [upcoming]);
 
   return (
     <div>
-      <h1 className="text-xl font-bold">{tr("Jadwal")}</h1>
-
-      <CollapsibleSection title={tr("Tugas terdekat")} hasContent={!!next}>
-        {next ? (
-          <DutyCard duty={next} highlight />
-        ) : (
-          <Card>
-            <Empty icon={<CalendarCheck size={20} />} title={tr("Belum ada tugas mendatang")} body={tr("Waktunya istirahat dan menikmati ibadah.")} />
-          </Card>
-        )}
-      </CollapsibleSection>
-
-      <CollapsibleSection
-        title={
-          <>
-            {tr("Bulan ini ·")} <span className="capitalize">{formatMonth(now.getFullYear(), now.getMonth())}</span> ({monthDuties.length})
-          </>
+      <PageHeader
+        title={tr("Jadwal")}
+        description={upcoming.length ? tr("{n} tugas mendatang, dari yang terdekat.", { n: upcoming.length }) : tr("Belum ada tugas mendatang.")}
+        action={
+          <div className="flex shrink-0 rounded-lg border border-line p-0.5 text-[length:calc(13px*var(--fs))]" role="tablist" aria-label={tr("Tampilan")}>
+            {(
+              [
+                ["agenda", tr("Agenda")],
+                ["month", tr("Bulan")],
+              ] as const
+            ).map(([v, label]) => (
+              <button
+                key={v}
+                role="tab"
+                aria-selected={view === v}
+                onClick={() => setView(v)}
+                className={cn("rounded-md px-3 py-1.5 font-medium transition-colors", view === v ? "bg-ink text-surface" : "text-ink-soft hover:text-ink")}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         }
-        hasContent={monthDuties.length > 0}
-      >
-        {monthDuties.length === 0 ? (
-          <p className="text-sm text-ink-soft">{tr("Tidak ada tugas lain bulan ini.")}</p>
-        ) : (
-          <Card className="divide-y divide-line overflow-hidden">
-            {monthDuties.map((d) => (
-              <ExpandableDuty key={d.assignment.id} duty={d} />
-            ))}
-          </Card>
-        )}
-      </CollapsibleSection>
+      />
 
-      <section className="mt-5">
-        <SectionTitle>{tr("Kalender")}</SectionTitle>
+      {view === "agenda" ? (
+        <>
+          {byMonth.length === 0 && <Empty icon={<CalendarCheck size={22} strokeWidth={1.5} />} title={tr("Belum ada tugas mendatang")} body={tr("Waktunya istirahat dan menikmati ibadah.")} />}
+          {byMonth.map(([month, duties], i) => {
+            const [y, m] = month.split("-").map(Number);
+            return (
+              <section key={month} className={i > 0 ? "mt-10" : undefined}>
+                <SectionTitle>
+                  <span className="capitalize">{formatMonth(y, m - 1)}</span>
+                </SectionTitle>
+                <ul className="divide-y divide-line">
+                  {duties.map((d, j) => (
+                    <AgendaRow key={d.assignment.id} duty={d} defaultOpen={i === 0 && j === 0} />
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+          {past.length > 0 && <History past={past} />}
+        </>
+      ) : (
         <CalendarSection />
-      </section>
-
-      {past.length > 0 && (
-        <CollapsibleSection title={tr("Riwayat pelayanan ({n})", { n: past.length })} hasContent={false}>
-          <Card className="divide-y divide-line">
-            {past.slice(0, 30).map((d) => (
-              <div key={d.assignment.id} className="px-4 py-2 flex items-center gap-3 text-sm">
-                <span className="h-2 w-2 rounded-full shrink-0" style={{ background: d.ministry.color }} />
-                <span className="font-medium truncate">{d.assignment.position}</span>
-                <span className="ml-auto text-[length:calc(12px*var(--fs))] text-ink-soft whitespace-nowrap">
-                  {formatDateShort(d.service.date)} · {d.service.title}
-                </span>
-              </div>
-            ))}
-          </Card>
-        </CollapsibleSection>
       )}
     </div>
   );
 }
 
-/**
- * Section with a tappable header. Starts open when there is something to show and closed when empty;
- * once the person taps it, their choice wins (also when the duties finish loading later).
- */
-function CollapsibleSection({ title, hasContent, children }: { title: ReactNode; hasContent: boolean; children: ReactNode }) {
-  const [userOpen, setUserOpen] = useState<boolean | null>(null);
-  const open = userOpen ?? hasContent;
+/** One duty in the agenda: date, posisi, service; tap to open the details and actions. */
+function AgendaRow({ duty: d, defaultOpen }: { duty: Duty; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(!!defaultOpen);
+  const [seen, setSeen] = useState(!!defaultOpen); // stay mounted after the first open so closing animates
   return (
-    <section>
-      <button onClick={() => setUserOpen(!open)} className="w-full flex items-center justify-between gap-2 mt-5 mb-2 text-left" aria-expanded={open}>
-        <h2 className="text-[length:calc(13px*var(--fs))] font-semibold text-ink-soft">{title}</h2>
-        <ChevronDown size={16} className={cn("text-ink-soft transition-transform duration-200 shrink-0", open && "rotate-180")} />
-      </button>
-      <Collapse open={open}>{children}</Collapse>
-    </section>
-  );
-}
-
-/** Compact row; tap to open the full card (confirm, team, rehearsal). */
-function ExpandableDuty({ duty: d }: { duty: Duty }) {
-  const [open, setOpen] = useState(false);
-  const [seen, setSeen] = useState(false); // keep the card mounted after the first open so closing animates
-  const isPast = d.service.date < todayISO();
-  return (
-    <div className={cn(isPast && "opacity-60")}>
-      <button onClick={() => (setOpen(!open), setSeen(true))} className="press w-full text-left px-4 py-2.5 flex items-center gap-3 hover:bg-surface" aria-expanded={open}>
-        <div className="text-center w-10 shrink-0">
-          <div className="text-[length:calc(10px*var(--fs))] uppercase text-ink-soft">{formatDateShort(d.service.date).split(",")[0]}</div>
-          <div className="text-lg font-bold leading-none">{Number(d.service.date.slice(8))}</div>
-        </div>
+    <li>
+      <button onClick={() => (setOpen(!open), setSeen(true))} className="w-full text-left py-4 flex items-center gap-4" aria-expanded={open}>
+        <DateTile date={d.service.date} />
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-medium truncate">
-            {d.assignment.position} <span className="text-ink-soft font-normal">· {d.ministry.name}</span>
-          </div>
-          <div className="text-[length:calc(12px*var(--fs))] text-ink-soft truncate">{serviceLine(d.service)}</div>
+          <p className="text-[length:calc(15px*var(--fs))] font-semibold truncate">{d.assignment.position}</p>
+          <p className="flex items-center gap-1.5 text-[length:calc(13px*var(--fs))] text-ink-soft truncate">
+            <span className="h-2 w-2 rounded-full shrink-0" style={{ background: d.ministry.color }} />
+            {d.ministry.name} · {serviceLine(d.service)}
+          </p>
         </div>
-        {isPast ? <span className="text-[length:calc(11px*var(--fs))] text-ink-soft">{tr("Selesai")}</span> : <StatusBadge status={d.assignment.status} />}
+        <StatusBadge status={d.assignment.status} />
         <ChevronDown size={16} className={cn("text-ink-soft transition-transform duration-200 shrink-0", open && "rotate-180")} />
       </button>
       <Collapse open={open}>
-        <div className="px-3 pb-3 bg-surface/60">{seen && <DutyCard duty={d} />}</div>
+        <div className="pb-5 pl-[3.75rem]">{seen && <DutyCard duty={d} bare />}</div>
       </Collapse>
-    </div>
+    </li>
+  );
+}
+
+function History({ past }: { past: Duty[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="mt-12">
+      <button onClick={() => setOpen(!open)} className="w-full flex items-center justify-between border-b border-line pb-2 text-left" aria-expanded={open}>
+        <span className="text-[length:calc(12px*var(--fs))] font-semibold uppercase tracking-[0.08em] text-ink-soft">{tr("Riwayat pelayanan ({n})", { n: past.length })}</span>
+        <ChevronDown size={16} className={cn("text-ink-soft transition-transform duration-200", open && "rotate-180")} />
+      </button>
+      <Collapse open={open}>
+        <ul className="divide-y divide-line">
+          {past.slice(0, 30).map((d) => (
+            <li key={d.assignment.id} className="py-2.5 flex items-center gap-3 text-[length:calc(14px*var(--fs))]">
+              <span className="h-2 w-2 rounded-full shrink-0" style={{ background: d.ministry.color }} />
+              <span className="truncate">{d.assignment.position}</span>
+              <span className="ml-auto text-[length:calc(12px*var(--fs))] text-ink-soft whitespace-nowrap">
+                {formatDateShort(d.service.date)} · {d.service.title}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Collapse>
+    </section>
   );
 }
 
@@ -134,7 +144,7 @@ function CalendarSection() {
 
   const marks = useMemo(() => {
     const m = new Map<string, DayMark>();
-    for (const s of services) if (monthKey(s.date) === month) m.set(s.date, { dots: ["#c3d3d0"] });
+    for (const s of services) if (monthKey(s.date) === month) m.set(s.date, { dots: ["#b9b4ab"] });
     const mine = new Map<string, string[]>();
     for (const d of all) {
       if (monthKey(d.service.date) !== month) continue;
@@ -149,7 +159,7 @@ function CalendarSection() {
   const otherServices = services.filter((s) => s.date === selected && !myServiceIds.has(s.id));
 
   return (
-    <>
+    <div className="md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-10">
       <MonthCalendar
         year={cursor.y}
         month={cursor.m}
@@ -160,40 +170,42 @@ function CalendarSection() {
         legend={
           <>
             <span className="flex items-center gap-1">
-              <span className="h-3 w-3 rounded bg-brand-soft ring-1 ring-brand/30" /> {tr("Kamu bertugas")}
+              <span className="h-3 w-3 rounded-full bg-brand-soft ring-1 ring-brand/30" /> {tr("Kamu bertugas")}
             </span>
-            <LegendDot color="#c3d3d0">{tr("Ada ibadah")}</LegendDot>
+            <LegendDot color="#b9b4ab">{tr("Ada ibadah")}</LegendDot>
           </>
         }
       />
 
-      <p className="text-sm font-semibold mt-4 mb-2">{formatDateLong(selected)}</p>
-      {dayDuties.length === 0 && otherServices.length === 0 && (
-        <Card>
-          <Empty icon={<CalendarDays size={20} />} title={tr("Tidak ada ibadah di hari ini")} />
-        </Card>
-      )}
-      <div className="space-y-3">
-        {dayDuties.map((d) => (
-          <DutyCard key={d.assignment.id} duty={d} />
-        ))}
-      </div>
-      {otherServices.length > 0 && (
-        <Card className="divide-y divide-line mt-3">
-          {otherServices.map((s) => (
-            <button key={s.id} onClick={() => setTeamOf(s)} className="press w-full text-left px-4 py-2.5 flex items-center gap-3 hover:bg-surface">
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium flex flex-wrap items-center gap-1.5">
-                  {serviceLine(s)} <ServiceLabel label={s.label} />
-                </div>
-                <div className="text-[length:calc(12px*var(--fs))] text-ink-soft">{tr("Lihat tim")}</div>
-              </div>
-              <ChevronRight size={16} className="text-ink-soft" />
-            </button>
+      <div className="mt-8 md:mt-0">
+        <SectionTitle>{dayMonth(selected)}</SectionTitle>
+        {dayDuties.length === 0 && otherServices.length === 0 && <Empty icon={<CalendarDays size={22} strokeWidth={1.5} />} title={tr("Tidak ada ibadah di hari ini")} />}
+        <div className="divide-y divide-line">
+          {dayDuties.map((d) => (
+            <div key={d.assignment.id} className="py-4">
+              <DutyCard duty={d} />
+            </div>
           ))}
-        </Card>
-      )}
+        </div>
+        {otherServices.length > 0 && (
+          <ul className="divide-y divide-line border-t border-line">
+            {otherServices.map((s) => (
+              <li key={s.id}>
+                <button onClick={() => setTeamOf(s)} className="w-full text-left py-3.5 flex items-center gap-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[length:calc(15px*var(--fs))] font-medium flex flex-wrap items-center gap-1.5">
+                      {serviceLine(s)} <ServiceLabel label={s.label} />
+                    </p>
+                    <p className="text-[length:calc(13px*var(--fs))] text-ink-soft">{tr("Lihat tim")}</p>
+                  </div>
+                  <ChevronRight size={16} className="text-ink-soft" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       {teamOf && <TeamModal open onClose={() => setTeamOf(null)} service={teamOf} />}
-    </>
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Instrument_Serif, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/components/providers";
 import { Toaster } from "@/components/ui";
@@ -11,6 +11,8 @@ import { CelebrateHost, ConfirmHost } from "@/components/FeedbackHost";
 import { INSTALL_BOOT_SCRIPT, SURFACE_DARK, SURFACE_LIGHT, THEME_BOOT_SCRIPT } from "@/lib/theme-boot";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta" });
+// editorial display face for page titles, dates and the verse
+const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-serif" });
 
 export const metadata: Metadata = {
   title: "GraceFlow",
@@ -43,12 +45,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id" suppressHydrationWarning>
+    <html lang="id" className={`${jakarta.variable} ${serif.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT + INSTALL_BOOT_SCRIPT }} />
       </head>
       {/* suppressHydrationWarning: extensions like Grammarly add attributes to <body> before React loads */}
-      <body className={`${jakarta.variable} antialiased`} suppressHydrationWarning>
+      <body className="antialiased" suppressHydrationWarning>
         <AppProvider>
           <LangRoot>
             {children}

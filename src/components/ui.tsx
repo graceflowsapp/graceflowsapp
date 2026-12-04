@@ -21,16 +21,16 @@ export function Button({
     <button
       {...props}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-xl font-medium transition duration-150 active:scale-[.96] active:brightness-95 outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:opacity-50 disabled:pointer-events-none select-none",
-        size === "sm" ? "px-3 py-1.5 text-sm" : "px-4 py-2.5 text-sm",
-        variant === "primary" && "bg-brand text-white hover:bg-brand-dark shadow-sm",
-        variant === "success" && "bg-success text-white hover:brightness-95 shadow-sm",
+        "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition duration-150 active:scale-[.97] active:brightness-95 outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:opacity-50 disabled:pointer-events-none select-none",
+        size === "sm" ? "px-3 py-2 text-sm" : "px-4 py-2.5 text-sm",
+        variant === "primary" && "bg-brand text-white hover:bg-brand-dark",
+        variant === "success" && "bg-ink text-surface hover:brightness-110",
         variant === "secondary" && "bg-card text-ink border border-line hover:bg-surface",
         variant === "ghost" && "text-ink-soft hover:bg-surface",
         variant === "danger" && "bg-danger-soft text-danger-ink hover:bg-danger-soft",
-        variant === "dangerSolid" && "bg-danger text-white hover:brightness-95 shadow-sm",
-        variant === "warningSolid" && "bg-warning text-white hover:brightness-95 shadow-sm",
-        variant === "whatsapp" && "bg-[#25D366] text-white hover:bg-[#1ebe5b] shadow-sm",
+        variant === "dangerSolid" && "bg-danger text-white hover:brightness-95",
+        variant === "warningSolid" && "bg-warning text-white hover:brightness-95",
+        variant === "whatsapp" && "bg-[#25D366] text-white hover:bg-[#1ebe5b]",
         className,
       )}
     />
@@ -40,13 +40,27 @@ export function Button({
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
   // Only apply the default background when the caller doesn't pass its own bg-* class.
   const customBg = /(^|\s)bg-/.test(className ?? "");
-  return <div className={cn("rounded-2xl border border-line", !customBg && "bg-card", className)}>{children}</div>;
+  return <div className={cn("rounded-xl border border-line", !customBg && "bg-card", className)}>{children}</div>;
 }
 
+/** Editorial page heading: large display title + one short line of context. */
+export function PageHeader({ title, description, action }: { title: ReactNode; description?: ReactNode; action?: ReactNode }) {
+  return (
+    <header className="mb-6 md:mb-8 flex items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="font-display text-[length:calc(34px*var(--fs))] md:text-[length:calc(44px*var(--fs))] leading-[1.05] tracking-[-0.01em]">{title}</h1>
+        {description && <p className="mt-1.5 text-[length:calc(14px*var(--fs))] text-ink-soft max-w-prose">{description}</p>}
+      </div>
+      {action}
+    </header>
+  );
+}
+
+/** Section label with a thin rule under it (structure without boxes). */
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between mb-2 mt-5 first:mt-0">
-      <h2 className="text-[length:calc(13px*var(--fs))] font-semibold text-ink-soft">{children}</h2>
+    <div className="flex items-baseline justify-between gap-3 border-b border-line pb-2 mb-1 mt-8 first:mt-0">
+      <h2 className="text-[length:calc(12px*var(--fs))] font-semibold uppercase tracking-[0.08em] text-ink-soft">{children}</h2>
       {action}
     </div>
   );
@@ -105,7 +119,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
         haptic("select");
         onChange(!checked);
       }}
-      className={cn("relative h-7 w-12 rounded-full transition-colors duration-200 shrink-0 active:scale-95", checked ? "bg-success" : "bg-ink-soft/40")}
+      className={cn("relative h-7 w-12 rounded-full transition-colors duration-200 shrink-0 active:scale-95", checked ? "bg-brand" : "bg-ink-soft/30")}
     >
       <span
         className={cn(
@@ -171,12 +185,12 @@ export function Modal({
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-[2px] animate-[gf-fade_.2s_ease-out]" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35 animate-[gf-fade_.2s_ease-out]" onClick={onClose}>
       <div
         ref={stable.ref}
         style={stable.style}
         className={cn(
-          "w-full bg-card rounded-t-3xl sm:rounded-3xl max-h-[90dvh] flex flex-col shadow-xl animate-[gf-sheet_.32s_cubic-bezier(.2,.9,.3,1)] sm:animate-[gf-pop_.24s_ease-out]",
+          "w-full bg-card rounded-t-2xl sm:rounded-2xl max-h-[90dvh] flex flex-col shadow-[0_-8px_30px_rgba(0,0,0,.08)] animate-[gf-sheet_.32s_cubic-bezier(.2,.9,.3,1)] sm:animate-[gf-pop_.24s_ease-out]",
           wide ? "sm:max-w-2xl" : "sm:max-w-md",
         )}
         onClick={(e) => e.stopPropagation()}
@@ -184,8 +198,9 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
       >
-        <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-line">
-          <h3 className="font-semibold text-ink">{title}</h3>
+        <div className="sm:hidden mx-auto mt-2 h-1 w-9 rounded-full bg-line" aria-hidden />
+        <div className="flex items-center justify-between px-5 pt-3 sm:pt-4 pb-3 border-b border-line">
+          <h3 className="font-display text-[length:calc(22px*var(--fs))] leading-tight text-ink">{title}</h3>
           <button onClick={onClose} className="p-1.5 -mr-1.5 rounded-lg hover:bg-surface" aria-label={tr("Tutup")}>
             <X size={18} />
           </button>
@@ -220,13 +235,13 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 }
 
 export const inputCls =
-  "w-full rounded-xl border border-line bg-card px-3 py-2.5 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
+  "w-full rounded-lg border border-line bg-card px-3 py-2.5 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15";
 
 export function Empty({ icon, title, body }: { icon: ReactNode; title: string; body?: string }) {
   return (
     <div className="text-center py-7 px-6">
-      <div className="mx-auto mb-2 grid place-items-center h-10 w-10 rounded-xl bg-surface text-ink-soft">{icon}</div>
-      <p className="font-medium text-ink">{title}</p>
+      <div className="mx-auto mb-2 grid place-items-center text-ink-soft/70">{icon}</div>
+      <p className="font-display text-[length:calc(20px*var(--fs))] text-ink">{title}</p>
       {body && <p className="text-sm text-ink-soft mt-1">{body}</p>}
     </div>
   );

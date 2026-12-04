@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Card, cn } from "./ui";
+import { cn } from "./ui";
 import { formatMonth, monthGrid, todayISO } from "@/lib/dates";
 import { tr } from "@/lib/i18n";
 
@@ -37,13 +37,13 @@ export function MonthCalendar({
   };
 
   return (
-    <Card className="p-4">
+    <div>
       <div className="flex items-center justify-between mb-3">
         <button className="p-2 rounded-lg hover:bg-surface" onClick={() => shift(-1)} aria-label={tr("Bulan sebelumnya")}>
           <ChevronLeft size={18} />
         </button>
         <button
-          className="font-semibold capitalize"
+          className="font-display text-[length:calc(24px*var(--fs))] capitalize"
           onClick={() => {
             const d = new Date();
             onMonthChange(d.getFullYear(), d.getMonth());
@@ -62,7 +62,7 @@ export function MonthCalendar({
           <div key={d}>{d}</div>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-1 justify-items-center">
         {monthGrid(year, month).map((date, i) => {
           if (!date) return <div key={i} />;
           const mark = marks.get(date);
@@ -72,7 +72,7 @@ export function MonthCalendar({
               key={date}
               onClick={() => onSelect(date)}
               className={cn(
-                "aspect-square rounded-xl text-sm flex flex-col items-center justify-center gap-0.5 transition",
+                "aspect-square max-h-14 w-full rounded-full text-sm flex flex-col items-center justify-center gap-0.5 transition",
                 isSel ? "bg-brand text-white" : mark?.highlight ? "bg-brand-soft text-brand font-bold" : mark ? "font-semibold" : "text-ink-soft hover:bg-surface",
                 date === today && !isSel && "ring-1 ring-brand",
                 date < today && !isSel && "opacity-60",
@@ -89,7 +89,7 @@ export function MonthCalendar({
         })}
       </div>
       {legend && <div className="flex flex-wrap gap-3 mt-3 text-[length:calc(11px*var(--fs))] text-ink-soft">{legend}</div>}
-    </Card>
+    </div>
   );
 }
 

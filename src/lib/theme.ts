@@ -25,13 +25,12 @@ export const TEXT_SIZES: { value: TextSize; label: string }[] = [
 ];
 
 export const ACCENT_PRESETS = [
-  { name: "Teal (default)", value: null },
-  { name: "Biru", value: "#2563eb" },
-  { name: "Ungu", value: "#7c3aed" },
-  { name: "Rose", value: "#db2777" },
-  { name: "Oranye", value: "#ea580c" },
-  { name: "Hijau", value: "#15803d" },
-  { name: "Slate", value: "#475569" },
+  { name: "Biru lembut (default)", value: null },
+  { name: "Teal", value: "#2f6f68" },
+  { name: "Sage", value: "#5c7a5f" },
+  { name: "Plum", value: "#75526f" },
+  { name: "Terakota", value: "#a2563d" },
+  { name: "Arang", value: "#3b3b3b" },
 ] as const;
 
 export function loadTheme(): ThemePrefs {

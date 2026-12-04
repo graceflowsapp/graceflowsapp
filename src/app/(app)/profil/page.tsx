@@ -212,7 +212,7 @@ export default function ProfilePage() {
                   <span className="font-semibold">{count}×</span>
                 </div>
                 <div className="h-2 rounded-full bg-surface overflow-hidden">
-                  <div className="h-full rounded-full" style={{ width: `${(count / maxCount) * 100}%`, background: m?.color ?? "#0f766e" }} />
+                  <div className="h-full rounded-full" style={{ width: `${(count / maxCount) * 100}%`, background: m?.color ?? "#3d5a80" }} />
                 </div>
               </div>
             );

@@ -101,7 +101,7 @@ export function ThemeSettings({ bare = false, onBeforeLangChange }: { bare?: boo
               aria-label={tr(a.name)}
               aria-pressed={selected}
               className={cn("h-9 w-9 rounded-full grid place-items-center ring-offset-2 ring-offset-card transition", selected && "ring-2 ring-ink")}
-              style={{ background: a.value ?? "#0f766e" }}
+              style={{ background: a.value ?? "#3d5a80" }}
             >
               {selected && <Check size={16} className="text-white" />}
             </button>
@@ -124,7 +124,7 @@ export function ThemeSettings({ bare = false, onBeforeLangChange }: { bare?: boo
           <input
             type="color"
             className="absolute inset-0 opacity-0 cursor-pointer"
-            value={prefs.accent ?? "#0f766e"}
+            value={prefs.accent ?? "#3d5a80"}
             onChange={(e) => update({ accent: e.target.value })}
             aria-label={tr("Pilih warna kustom")}
           />

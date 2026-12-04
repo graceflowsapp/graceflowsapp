@@ -4,7 +4,7 @@ import { typeKey, typeSchedule } from "@/lib/serviceTypes";
 import { useMemo, useState, type ReactNode } from "react";
 import { CalendarOff, Check, ChevronDown, MapPin, Moon, X } from "lucide-react";
 import { useApp } from "@/components/providers";
-import { Card, Collapse, Empty, Field, SectionTitle, Toggle, cn, inputCls, toast } from "@/components/ui";
+import { Card, Collapse, Empty, Field, PageHeader, SectionTitle, Toggle, cn, inputCls, toast } from "@/components/ui";
 import { DateTile, ServiceLabel } from "@/components/duty";
 import { respondAttendance, updateProfile } from "@/backend/actions";
 import { formatDateShort, toISODate, todayISO } from "@/lib/dates";
@@ -141,16 +141,14 @@ export default function AvailabilityPage() {
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-3">{tr("Ketersediaan")}</h1>
+      <PageHeader title={tr("Ketersediaan")} description={tr("Kapan kamu bisa melayani. Koordinator dan Smart Fill mengikuti pengaturan ini.")} />
 
       {/* General / season status */}
-      <Card className={cn("p-4", !generalOn && "border-warning/40 bg-warning-soft/40")}>
+      <div className={cn("border-y border-line py-4", !generalOn && "border-l-2 border-l-warning pl-3")}>
         <div className="flex items-center gap-3">
-          <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full", generalOn ? "bg-success-soft text-success" : "bg-warning-soft text-warning-ink")}>
-            {generalOn ? <Check size={18} /> : <Moon size={18} />}
-          </span>
+          {!generalOn && <Moon size={18} strokeWidth={1.6} className="text-warning-ink shrink-0" />}
           <div className="flex-1 min-w-0">
-            <div className="text-sm font-semibold">{tr("Status umum")}</div>
+            <div className="text-[length:calc(16px*var(--fs))] font-semibold">{tr("Status umum")}</div>
             <div className="text-[length:calc(12px*var(--fs))] text-ink-soft">
               {generalOn
                 ? tr("Siap dijadwalkan di semua ibadah")
@@ -178,16 +176,17 @@ export default function AvailabilityPage() {
             </Field>
           </div>
         )}
-      </Card>
+      </div>
 
       {/* Services, grouped per jenis ibadah */}
+      <div className="mt-10" />
       <SectionTitle action={offDates > 0 && <Chip tone="danger">{tr("{n} OFF", { n: offDates })}</Chip>}>{tr("Jadwal Ibadah")}</SectionTitle>
       {groups.length === 0 ? (
         <Card>
           <Empty icon={<CalendarOff size={20} />} title={tr("Belum ada ibadah mendatang")} />
         </Card>
       ) : (
-        <div className="space-y-2">
+        <div>
           {groups.map((g) => {
             const typeOff = !!g.type && offTypes.includes(g.type.id);
             const off = g.services.filter((s) => !serviceOn(s)).length;
@@ -200,7 +199,6 @@ export default function AvailabilityPage() {
             return (
               <Collapsible
                 key={g.key}
-                className={cn(typeOff && "border-danger/30")}
                 header={
                   <>
                     <div className={cn("font-semibold", typeOff && "text-ink-soft")}>{g.title}</div>
@@ -222,12 +220,12 @@ export default function AvailabilityPage() {
                 }
               >
                 {typeOff && (
-                  <p className="px-4 py-2.5 text-[length:calc(12px*var(--fs))] bg-danger-soft/60 text-danger-ink">
+                  <p className="mb-2 border-l-2 border-danger pl-3 text-[length:calc(13px*var(--fs))] text-danger-ink">
                     {tr("Kamu OFF untuk semua jadwal {p}. Nyalakan switch di atas untuk mengatur per tanggal.", { p: g.title })}
                   </p>
                 )}
                 {g.services.length === 0 ? (
-                  <p className="px-4 py-3 text-[length:calc(13px*var(--fs))] text-ink-soft">{tr("Belum ada jadwal dalam {w} minggu ke depan.", { w: WEEKS_AHEAD })}</p>
+                  <p className="py-2 text-[length:calc(13px*var(--fs))] text-ink-soft">{tr("Belum ada jadwal dalam {w} minggu ke depan.", { w: WEEKS_AHEAD })}</p>
                 ) : (
                   <ul className="divide-y divide-line">
                     {g.services.map((s) => (
@@ -251,8 +249,9 @@ export default function AvailabilityPage() {
       )}
 
       {/* Per role */}
+      <div className="mt-10" />
       <SectionTitle action={offRoles > 0 && <Chip tone="danger">{tr("{n} OFF", { n: offRoles })}</Chip>}>{tr("Peran")}</SectionTitle>
-      <div className="space-y-2">
+      <div>
         {roles.map(({ ministry, positions }) => {
           const onCount = positions.filter((p) => isPositionOn(me, ministry.id, p)).length;
           return (
@@ -273,7 +272,7 @@ export default function AvailabilityPage() {
                 </div>
               }
             >
-              <div className="flex flex-wrap gap-2 p-3">
+              <div className="flex flex-wrap gap-2 pb-4">
                 {positions.map((p) => {
                   const on = isPositionOn(me, ministry.id, p);
                   return (
@@ -329,18 +328,18 @@ function Collapsible({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <Card className={cn("overflow-hidden", className)}>
+    <div className={cn("border-b border-line", className)}>
       <div className="flex items-center">
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="press flex-1 min-w-0 flex items-center gap-2.5 px-3.5 py-3 text-left hover:bg-surface/60">
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex-1 min-w-0 flex items-center gap-3 py-4 text-left">
           <ChevronDown size={16} className={cn("shrink-0 text-ink-soft transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")} />
           <div className="flex-1 min-w-0">{header}</div>
         </button>
-        {action && <div className="pr-3.5 pl-1">{action}</div>}
+        {action && <div className="pl-2">{action}</div>}
       </div>
       <Collapse open={open}>
-        <div className="border-t border-line">{children}</div>
+        <div className="pl-7 pb-3">{children}</div>
       </Collapse>
-    </Card>
+    </div>
   );
 }
 
@@ -363,7 +362,7 @@ function DateRow({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <li className={cn("flex items-center gap-3 px-3.5 py-2.5 transition-colors", !on && "bg-surface/60")}>
+    <li className="flex items-center gap-4 py-3">
       <DateTile date={s.date} muted={!on} />
       <div className="flex-1 min-w-0">
         {(showTitle || s.label) && (

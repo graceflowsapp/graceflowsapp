@@ -148,7 +148,7 @@ export function InstallBanner() {
   return (
     <>
       {visible && (
-        <div className="fixed inset-x-0 bottom-0 z-40 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pointer-events-none">
+        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+3.75rem)] md:bottom-0 z-40 p-3 pointer-events-none">
           <div className="pointer-events-auto mx-auto max-w-md rounded-2xl border border-line bg-card shadow-lg p-3 flex items-center gap-3 animate-[gf-up_0.25s_ease-out]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/icons/icon-192.png" alt="" className="h-11 w-11 rounded-full shrink-0" />

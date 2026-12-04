@@ -87,7 +87,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             c.id === church.id ? "bg-surface font-semibold" : "text-ink-soft hover:bg-surface",
           )}
         >
-          <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: c.accent ?? "#0f766e" }} />
+          <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: c.accent ?? "#3d5a80" }} />
           <span className="truncate flex-1">{c.name}</span>
           {c.id === church.id && <Check size={14} className="text-brand" />}
         </button>
@@ -109,60 +109,85 @@ export function AppShell({ children }: { children: ReactNode }) {
     { href: "/profil", label: tr("Profil"), icon: User },
   ];
   const unread = notifications.filter((n) => !n.read);
+  // bottom bar: the personal pages (+ Atur Jadwal for coordinators); the rest lives under "Lainnya"
+  const tabs: { href: string; label: string; short?: string; icon: typeof Home }[] = [
+    nav[0],
+    nav[1],
+    ...nav.filter((n) => n.href === "/ketersediaan"),
+    ...(isCoord ? [{ href: "/koordinator", label: tr("Atur Jadwal"), short: tr("Atur"), icon: LayoutGrid }] : []),
+  ];
+  const moreActive = !tabs.some((t) => (t.href === "/" ? pathname === "/" : pathname.startsWith(t.href)));
 
   return (
     <div className="min-h-dvh md:pl-60">
-      {/* Desktop sidebar */}
-      <aside className="hidden md:flex fixed inset-y-0 left-0 w-60 flex-col border-r border-line bg-card p-4">
-        <Logo className="mb-6 px-2" subtitle={church.name} />
-        <nav className="flex flex-col gap-1">
+      {/* Desktop sidebar: quiet text navigation */}
+      <aside className="hidden md:flex fixed inset-y-0 left-0 w-60 flex-col border-r border-line bg-surface px-5 py-6">
+        <Logo className="mb-10" subtitle={church.name} />
+        <nav className="flex flex-col">
           {nav.map(({ href, label, icon: Icon }) => {
             const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
             return (
               <Link
                 key={href}
                 href={href}
-                className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium", active ? "bg-brand-soft text-brand" : "text-ink-soft hover:bg-surface")}
+                className={cn(
+                  "relative flex items-center gap-3 py-2 text-[length:calc(15px*var(--fs))] transition-colors",
+                  active ? "text-ink font-semibold" : "text-ink-soft hover:text-ink",
+                )}
               >
-                <Icon size={18} /> {label}
+                <span className={cn("absolute -left-5 top-1.5 bottom-1.5 w-0.5 rounded-full", active ? "bg-brand" : "bg-transparent")} />
+                <Icon size={18} strokeWidth={1.6} /> {label}
               </Link>
             );
           })}
         </nav>
-        <div className="-mx-3">{churchSwitcher}</div>
-        <div className="mt-auto flex items-center gap-2 px-2">
-          <Avatar name={me.name} src={me.photoUrl} size={32} />
-          <div className="text-xs min-w-0">
+        <div className="-mx-3 mt-6">{churchSwitcher}</div>
+        <div className="mt-auto flex items-center gap-2.5">
+          <Avatar name={me.name} src={me.photoUrl} size={30} />
+          <div className="text-xs min-w-0 flex-1">
             <div className="font-medium truncate">{me.name}</div>
             <div className="text-ink-soft capitalize">{me.role}</div>
           </div>
+          <button className="p-1.5 rounded-lg text-ink-soft hover:text-ink" onClick={() => confirmLogout(logout)} aria-label={tr("Keluar")}>
+            <LogOut size={16} strokeWidth={1.6} />
+          </button>
         </div>
       </aside>
 
-      {/* Top bar */}
-      <header className="sticky top-0 z-30 bg-surface/85 backdrop-blur border-b border-line/60 pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto max-w-3xl flex items-center justify-between px-4 h-14">
+      {/* Top bar: church identity + notifications */}
+      <header className="sticky top-0 z-30 bg-surface/95 border-b border-line/70 pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto max-w-3xl flex items-center justify-between px-4 md:px-8 h-14">
+          <Logo className="md:invisible" subtitle={church.name} />
           <div className="flex items-center gap-1">
-            <button className="md:hidden p-2 -ml-2 rounded-xl hover:bg-card" onClick={() => setMenuOpen(true)} aria-label={tr("Buka menu")} aria-expanded={menuOpen}>
-              <Menu size={22} />
-            </button>
-            <Logo className="md:invisible" subtitle={church.name} />
-          </div>
-          <div className="flex items-center gap-1">
-            {demo && <span className="text-[length:calc(10px*var(--fs))] font-semibold uppercase tracking-wide bg-warning-soft text-warning-ink rounded-full px-2 py-0.5">{tr("Demo")}</span>}
-            <button className="relative p-2 rounded-xl hover:bg-card" onClick={() => setShowNotif(true)} aria-label={tr("Notifikasi")}>
-              <Bell size={20} />
-              {unread.length > 0 && (
-                <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-danger text-white text-[length:calc(10px*var(--fs))] font-bold grid place-items-center">{unread.length}</span>
-              )}
+            {demo && <span className="text-[length:calc(10px*var(--fs))] font-semibold uppercase tracking-wide text-warning-ink px-2">{tr("Demo")}</span>}
+            <button className="relative p-2 rounded-lg hover:bg-card" onClick={() => setShowNotif(true)} aria-label={tr("Notifikasi")}>
+              <Bell size={20} strokeWidth={1.6} />
+              {unread.length > 0 && <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-danger" aria-label={tr("{n} belum dibaca", { n: unread.length })} />}
             </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 pt-4 pb-[max(5.5rem,calc(env(safe-area-inset-bottom)+4.5rem))]">
-        {children}
-      </main>
+      <main className="mx-auto max-w-3xl px-4 md:px-8 pt-6 md:pt-10 pb-[calc(env(safe-area-inset-bottom)+6rem)] md:pb-12">{children}</main>
+
+      {/* Mobile bottom navigation */}
+      <nav className="md:hidden fixed inset-x-0 bottom-0 z-40 bg-surface/95 border-t border-line pb-[env(safe-area-inset-bottom)]" aria-label={tr("Menu")}>
+        <div className="grid" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
+          {tabs.map(({ href, label, short, icon: Icon }) => {
+            const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+            return (
+              <Link key={href} href={href} className={cn("flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[length:calc(10.5px*var(--fs))]", active ? "text-ink font-semibold" : "text-ink-soft")}>
+                <Icon size={21} strokeWidth={active ? 2 : 1.6} className={active ? "text-brand" : undefined} />
+                <span className="truncate max-w-full px-1">{short ?? label}</span>
+              </Link>
+            );
+          })}
+          <button onClick={() => setMenuOpen(true)} aria-expanded={menuOpen} className={cn("flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[length:calc(10.5px*var(--fs))]", moreActive ? "text-ink font-semibold" : "text-ink-soft")}>
+            <Menu size={21} strokeWidth={moreActive ? 2 : 1.6} className={moreActive ? "text-brand" : undefined} />
+            <span>{tr("Lainnya")}</span>
+          </button>
+        </div>
+      </nav>
 
       {/* Floating help chatbot (bottom-right) */}
       <HelpChatbot />
