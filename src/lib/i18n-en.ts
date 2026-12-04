@@ -366,6 +366,7 @@ export const EN: Record<string, string> = {
   "jaga waktu teduhmu": "keep your quiet time",
   "Siap melayani!": "Ready to serve!",
   "Sudah konfirmasi": "Confirmed",
+  "Ibadah, pelayan, komisi, dan pengaturan gereja.": "Services, servants, ministries and church settings.",
   "Anggota & posisi": "Members & roles",
   "Isi siapa melayani di setiap ibadah.": "Fill in who serves at each service.",
   "{n} tugas mendatang, dari yang terdekat.": "{n} upcoming duties, nearest first.",

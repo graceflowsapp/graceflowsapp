@@ -63,7 +63,8 @@ export default function ProfilePage() {
   };
 
   return (
-    <div>
+    // desktop: the profile's blocks flow into two balanced columns
+    <div className="lg:columns-2 lg:gap-16 xl:gap-24 [&>*]:break-inside-avoid">
       <Card className="p-5 text-center">
         <div className="relative mx-auto w-fit">
           <Avatar name={me.name} src={me.photoUrl} size={96} className={uploading ? "opacity-50" : ""} />

@@ -72,7 +72,7 @@ export function MonthCalendar({
               key={date}
               onClick={() => onSelect(date)}
               className={cn(
-                "aspect-square max-h-14 w-full rounded-full text-sm flex flex-col items-center justify-center gap-0.5 transition",
+                "aspect-square w-full max-w-14 rounded-full text-sm flex flex-col items-center justify-center gap-0.5 transition",
                 isSel ? "bg-brand text-white" : mark?.highlight ? "bg-brand-soft text-brand font-bold" : mark ? "font-semibold" : "text-ink-soft hover:bg-surface",
                 date === today && !isSel && "ring-1 ring-brand",
                 date < today && !isSel && "opacity-60",

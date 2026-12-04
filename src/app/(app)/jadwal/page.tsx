@@ -57,25 +57,33 @@ export default function SchedulePage() {
       />
 
       {view === "agenda" ? (
-        <>
-          {byMonth.length === 0 && <Empty icon={<CalendarCheck size={22} strokeWidth={1.5} />} title={tr("Belum ada tugas mendatang")} body={tr("Waktunya istirahat dan menikmati ibadah.")} />}
-          {byMonth.map(([month, duties], i) => {
-            const [y, m] = month.split("-").map(Number);
-            return (
-              <section key={month} className={i > 0 ? "mt-10" : undefined}>
-                <SectionTitle>
-                  <span className="capitalize">{formatMonth(y, m - 1)}</span>
-                </SectionTitle>
-                <ul className="divide-y divide-line">
-                  {duties.map((d, j) => (
-                    <AgendaRow key={d.assignment.id} duty={d} defaultOpen={i === 0 && j === 0} />
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-          {past.length > 0 && <History past={past} />}
-        </>
+        <div className="lg:grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-16 xl:gap-24">
+          <div>
+            {byMonth.length === 0 && (
+              <Empty
+                icon={<CalendarCheck size={22} strokeWidth={1.5} />}
+                title={tr("Belum ada tugas mendatang")}
+                body={tr("Waktunya istirahat dan menikmati ibadah.")}
+              />
+            )}
+            {byMonth.map(([month, duties], i) => {
+              const [y, m] = month.split("-").map(Number);
+              return (
+                <section key={month} className={i > 0 ? "mt-10" : undefined}>
+                  <SectionTitle>
+                    <span className="capitalize">{formatMonth(y, m - 1)}</span>
+                  </SectionTitle>
+                  <ul className="divide-y divide-line">
+                    {duties.map((d, j) => (
+                      <AgendaRow key={d.assignment.id} duty={d} defaultOpen={i === 0 && j === 0} />
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
+          <aside>{past.length > 0 && <History past={past} />}</aside>
+        </div>
       ) : (
         <CalendarSection />
       )}
@@ -109,11 +117,14 @@ function AgendaRow({ duty: d, defaultOpen }: { duty: Duty; defaultOpen?: boolean
 }
 
 function History({ past }: { past: Duty[] }) {
-  const [open, setOpen] = useState(false);
+  // open by default where there is room next to the agenda
+  const [open, setOpen] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches);
   return (
-    <section className="mt-12">
+    <section className="mt-12 lg:mt-0">
       <button onClick={() => setOpen(!open)} className="w-full flex items-center justify-between border-b border-line pb-2 text-left" aria-expanded={open}>
-        <span className="text-[length:calc(12px*var(--fs))] font-semibold uppercase tracking-[0.08em] text-ink-soft">{tr("Riwayat pelayanan ({n})", { n: past.length })}</span>
+        <span className="text-[length:calc(12px*var(--fs))] font-semibold uppercase tracking-[0.08em] text-ink-soft">
+          {tr("Riwayat pelayanan ({n})", { n: past.length })}
+        </span>
         <ChevronDown size={16} className={cn("text-ink-soft transition-transform duration-200", open && "rotate-180")} />
       </button>
       <Collapse open={open}>
@@ -137,8 +148,12 @@ function CalendarSection() {
   const { services } = useApp();
   const { all } = useMyDuties();
   const today = todayISO();
-  const [selected, setSelected] = useState(today);
-  const [cursor, setCursor] = useState(() => ({ y: new Date().getFullYear(), m: new Date().getMonth() }));
+  // open on my next duty (today if I have none) so the day panel isn't empty
+  const [selected, setSelected] = useState(() => all.find((d) => d.service.date >= today)?.service.date ?? today);
+  const [cursor, setCursor] = useState(() => {
+    const d = new Date(`${selected}T00:00`);
+    return { y: d.getFullYear(), m: d.getMonth() };
+  });
   const [teamOf, setTeamOf] = useState<Service | null>(null);
   const month = `${cursor.y}-${String(cursor.m + 1).padStart(2, "0")}`;
 
@@ -159,7 +174,7 @@ function CalendarSection() {
   const otherServices = services.filter((s) => s.date === selected && !myServiceIds.has(s.id));
 
   return (
-    <div className="md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-10">
+    <div className="md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-10 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-16 xl:gap-24">
       <MonthCalendar
         year={cursor.y}
         month={cursor.m}
@@ -179,7 +194,9 @@ function CalendarSection() {
 
       <div className="mt-8 md:mt-0">
         <SectionTitle>{dayMonth(selected)}</SectionTitle>
-        {dayDuties.length === 0 && otherServices.length === 0 && <Empty icon={<CalendarDays size={22} strokeWidth={1.5} />} title={tr("Tidak ada ibadah di hari ini")} />}
+        {dayDuties.length === 0 && otherServices.length === 0 && (
+          <Empty icon={<CalendarDays size={22} strokeWidth={1.5} />} title={tr("Tidak ada ibadah di hari ini")} />
+        )}
         <div className="divide-y divide-line">
           {dayDuties.map((d) => (
             <div key={d.assignment.id} className="py-4">

@@ -127,7 +127,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Top bar: church identity + notifications */}
       <header className="sticky top-0 z-30 bg-surface/95 border-b border-line/70 pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto max-w-3xl flex items-center justify-between px-4 md:px-8 h-14">
+        <div className="mx-auto w-full max-w-[1600px] flex items-center justify-between px-4 md:px-8 lg:px-12 xl:px-16 h-14">
           <Logo className="md:invisible" subtitle={church.name} />
           <div className="flex items-center gap-1">
             {demo && <span className="text-[length:calc(10px*var(--fs))] font-semibold uppercase tracking-wide text-warning-ink px-2">{tr("Demo")}</span>}
@@ -142,7 +142,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 md:px-8 pt-6 md:pt-10 pb-[calc(env(safe-area-inset-bottom)+6rem)] md:pb-12">{children}</main>
+      <main className="mx-auto w-full max-w-[1600px] px-4 md:px-8 lg:px-12 xl:px-16 pt-6 md:pt-10 pb-[calc(env(safe-area-inset-bottom)+6rem)] md:pb-12">{children}</main>
 
       {/* Mobile bottom navigation */}
       <nav className="md:hidden fixed inset-x-0 bottom-0 z-40 bg-surface/95 border-t border-line pb-[env(safe-area-inset-bottom)]" aria-label={tr("Menu")}>

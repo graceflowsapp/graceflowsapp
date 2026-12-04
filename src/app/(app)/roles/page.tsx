@@ -45,7 +45,7 @@ export default function RolesPage() {
     <div>
       <CoordHeader tab="peran" />
 
-      <div className="space-y-3">
+      <div className="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-2 2xl:grid-cols-3 lg:gap-4">
         {mine.map((m) => {
           const count = users.filter((u) => isCurrent(u) && u.ministries.includes(m.id)).length;
           return (

@@ -4,9 +4,33 @@ import { typeSchedule, matchType } from "@/lib/serviceTypes";
 import { ServiceTypesModal } from "@/features/service-types/ServiceTypesModal";
 import { MinistryPicker } from "@/components/MinistryPicker";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpDown, CalendarPlus, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, GripVertical, Copy, HeartHandshake, LayoutGrid, Lock, LockOpen, MessageCircle, Pencil, Plus, Search, ShieldCheck, Trash2, UserPlus, SlidersHorizontal, Layers } from "lucide-react";
+import {
+  ArrowUpDown,
+  CalendarPlus,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Clock,
+  GripVertical,
+  Copy,
+  HeartHandshake,
+  LayoutGrid,
+  Lock,
+  LockOpen,
+  MessageCircle,
+  Pencil,
+  Plus,
+  Search,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
+  SlidersHorizontal,
+  Layers,
+} from "lucide-react";
 import { useApp } from "@/components/providers";
-import { Avatar, Badge, Button, Card, Empty, Field, Modal, SectionTitle, cn, inputCls, toast } from "@/components/ui";
+import { PageHeader, Avatar, Badge, Button, Card, Empty, Field, Modal, SectionTitle, cn, inputCls, toast } from "@/components/ui";
 import { ServiceLabel, serviceLine } from "@/components/duty";
 import { createAccount, deleteAccount, setAccountActive, updateMember } from "@/backend/accounts";
 import { createServices, deleteMinistry, deleteService, reorderMinistries, saveMinistry, saveService } from "@/backend/church";
@@ -29,7 +53,12 @@ function roleOptions() {
   return [
     { value: "servant" as Role, label: tr("Servant"), description: tr("Melayani dan melihat jadwalnya sendiri"), icon: <HeartHandshake size={18} /> },
     { value: "coordinator" as Role, label: tr("Coordinator"), description: tr("Mengatur jadwal komisi yang dikoordinasi"), icon: <LayoutGrid size={18} /> },
-    { value: "superadmin" as Role, label: tr("Superadmin"), description: tr("Mengelola seluruh gereja: ibadah, pelayan, komisi"), icon: <ShieldCheck size={18} /> },
+    {
+      value: "superadmin" as Role,
+      label: tr("Superadmin"),
+      description: tr("Mengelola seluruh gereja: ibadah, pelayan, komisi"),
+      icon: <ShieldCheck size={18} />,
+    },
   ];
 }
 
@@ -49,23 +78,40 @@ export default function AdminPage() {
   }
   return (
     <div>
-      <h1 className="text-xl font-bold mb-4">{tr("Admin Gereja")}</h1>
-      <div className="grid grid-cols-4 bg-card border border-line rounded-xl p-1 mb-5">
+      <PageHeader title={tr("Admin Gereja")} description={tr("Ibadah, pelayan, komisi, dan pengaturan gereja.")} />
+      <nav className="-mt-2 mb-6 flex gap-6 border-b border-line overflow-x-auto scrollbar-none" aria-label={tr("Admin Gereja")}>
         {[
           ["calendar", tr("Kalender")],
           ["servants", tr("Pelayan")],
           ["ministries", tr("Komisi")],
           ["church", tr("Gereja")],
         ].map(([k, label]) => (
-          <button key={k} onClick={() => setTab(k as typeof tab)} className={cn("rounded-lg py-2 text-sm font-medium", tab === k ? "bg-brand text-white" : "text-ink-soft")}>
+          <button
+            key={k}
+            onClick={() => setTab(k as typeof tab)}
+            aria-current={tab === k ? "page" : undefined}
+            className={cn(
+              "-mb-px shrink-0 border-b-2 pb-2.5 text-[length:calc(15px*var(--fs))] transition-colors",
+              tab === k ? "border-brand text-ink font-semibold" : "border-transparent text-ink-soft hover:text-ink",
+            )}
+          >
             {label}
           </button>
         ))}
-      </div>
+      </nav>
       {tab === "calendar" && <CalendarAdmin />}
       {tab === "servants" && <ServantsAdmin />}
-      {tab === "ministries" && <MinistriesAdmin />}
-      {tab === "church" && <ChurchSettings />}
+      {/* forms read best at a comfortable width, even on a wide screen */}
+      {tab === "ministries" && (
+        <div className="max-w-3xl">
+          <MinistriesAdmin />
+        </div>
+      )}
+      {tab === "church" && (
+        <div className="max-w-3xl">
+          <ChurchSettings />
+        </div>
+      )}
     </div>
   );
 }
@@ -88,88 +134,99 @@ function CalendarAdmin() {
   };
 
   return (
-    <>
-      <div className="flex items-center justify-between mb-3">
-        <button className="p-1.5 rounded-lg hover:bg-card" onClick={() => shift(-1)} aria-label={tr("Bulan sebelumnya")}>
-          <ChevronLeft size={18} />
-        </button>
-        <span className="font-semibold capitalize">{formatMonth(cursor.y, cursor.m)}</span>
-        <button className="p-1.5 rounded-lg hover:bg-card" onClick={() => shift(1)} aria-label={tr("Bulan berikutnya")}>
-          <ChevronRight size={18} />
-        </button>
-      </div>
-      <div className="grid grid-cols-2 gap-2 mb-4">
-        <Button onClick={() => setEditing("new")}>
-          <Plus size={16} /> {tr("Tambah ibadah")}
-        </Button>
-        <Button variant="secondary" onClick={() => setBulk(true)}>
-          <CalendarPlus size={16} /> {tr("Buat rutin bulanan")}
-        </Button>
-      </div>
-      <button
-        type="button"
-        onClick={() => setTypesOpen(true)}
-        className="w-full mb-4 flex items-center gap-3 rounded-2xl border border-line bg-card px-3.5 py-3 text-left hover:border-brand transition"
-      >
-        <span className="h-9 w-9 shrink-0 rounded-xl bg-brand-soft text-brand grid place-items-center">
-          <Layers size={18} />
-        </span>
-        <span className="flex-1 min-w-0">
-          <span className="block font-semibold">{tr("Jenis ibadah")}</span>
-          <span className="block text-[length:calc(12px*var(--fs))] text-ink-soft truncate">
-            {serviceTypes.length ? serviceTypes.map((t) => t.name).join(", ") : tr("Belum ada — atur jenis ibadah rutin")}
+    <div className="lg:grid lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:gap-12 xl:gap-16 lg:items-start">
+      <div className="lg:sticky lg:top-20">
+        <div className="flex items-center justify-between mb-3">
+          <button className="p-1.5 rounded-lg hover:bg-card" onClick={() => shift(-1)} aria-label={tr("Bulan sebelumnya")}>
+            <ChevronLeft size={18} />
+          </button>
+          <span className="font-semibold capitalize">{formatMonth(cursor.y, cursor.m)}</span>
+          <button className="p-1.5 rounded-lg hover:bg-card" onClick={() => shift(1)} aria-label={tr("Bulan berikutnya")}>
+            <ChevronRight size={18} />
+          </button>
+        </div>
+        <div className="grid grid-cols-2 gap-2 mb-4">
+          <Button onClick={() => setEditing("new")}>
+            <Plus size={16} /> {tr("Tambah ibadah")}
+          </Button>
+          <Button variant="secondary" onClick={() => setBulk(true)}>
+            <CalendarPlus size={16} /> {tr("Buat rutin bulanan")}
+          </Button>
+        </div>
+        <button
+          type="button"
+          onClick={() => setTypesOpen(true)}
+          className="w-full mb-4 flex items-center gap-3 rounded-2xl border border-line bg-card px-3.5 py-3 text-left hover:border-brand transition"
+        >
+          <span className="h-9 w-9 shrink-0 rounded-xl bg-brand-soft text-brand grid place-items-center">
+            <Layers size={18} />
           </span>
-        </span>
-        {unlinked > 0 && (
-          <span className="shrink-0 rounded-full bg-warning-soft text-warning-ink px-2 py-0.5 text-[length:calc(11px*var(--fs))] font-semibold">
-            {tr("{n} belum terhubung", { n: unlinked })}
+          <span className="flex-1 min-w-0">
+            <span className="block font-semibold">{tr("Jenis ibadah")}</span>
+            <span className="block text-[length:calc(12px*var(--fs))] text-ink-soft truncate">
+              {serviceTypes.length ? serviceTypes.map((t) => t.name).join(", ") : tr("Belum ada — atur jenis ibadah rutin")}
+            </span>
           </span>
+          {unlinked > 0 && (
+            <span className="shrink-0 rounded-full bg-warning-soft text-warning-ink px-2 py-0.5 text-[length:calc(11px*var(--fs))] font-semibold">
+              {tr("{n} belum terhubung", { n: unlinked })}
+            </span>
+          )}
+          <ChevronRight size={18} className="shrink-0 text-ink-soft" />
+        </button>
+        {typesOpen && <ServiceTypesModal onClose={() => setTypesOpen(false)} />}
+      </div>
+      <div>
+        {list.length === 0 ? (
+          <Card>
+            <Empty
+              icon={<CalendarPlus size={20} />}
+              title={tr("Belum ada ibadah bulan ini")}
+              body={tr("Gunakan “Buat rutin bulanan” untuk membuat ibadah mingguan sekaligus.")}
+            />
+          </Card>
+        ) : (
+          <Card className="divide-y divide-line">
+            {list.map((s) => {
+              const filled = assignments.filter((a) => a.serviceId === s.id && a.userId).length;
+              const total = ministries.filter((m) => s.ministries.includes(m.id)).reduce((n, m) => n + positionsOf(s, m).length, 0);
+              return (
+                <button key={s.id} onClick={() => setEditing(s)} className="w-full text-left px-4 py-3 hover:bg-surface flex items-center gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-medium flex items-center gap-1.5">
+                      {formatDateLong(s.date)}
+                      {isSpecial(s) && <SlidersHorizontal size={13} className="text-brand" aria-label={tr("Formasi khusus")} />}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[length:calc(12px*var(--fs))] text-ink-soft mt-0.5">
+                      {serviceLine(s)}
+                      {s.location && <span>· {s.location}</span>}
+                      {s.typeId && serviceTypes.find((t) => t.id === s.typeId) && (
+                        <span className="rounded-full border border-line px-1.5 text-[length:calc(11px*var(--fs))]">
+                          {serviceTypes.find((t) => t.id === s.typeId)!.name}
+                        </span>
+                      )}{" "}
+                      <ServiceLabel label={s.label} />
+                    </div>
+                    <div className="flex flex-wrap gap-1 mt-1.5">
+                      {s.ministries.map((id) => {
+                        const m = ministries.find((x) => x.id === id);
+                        return m ? <span key={id} className="h-1.5 w-5 rounded-full" style={{ background: m.color }} title={m.name} /> : null;
+                      })}
+                    </div>
+                  </div>
+                  <span className={cn("text-xs font-semibold", filled === total ? "text-success" : "text-warning-ink")}>
+                    {filled}/{total}
+                  </span>
+                  <Pencil size={14} className="text-ink-soft" />
+                </button>
+              );
+            })}
+          </Card>
         )}
-        <ChevronRight size={18} className="shrink-0 text-ink-soft" />
-      </button>
-      {typesOpen && <ServiceTypesModal onClose={() => setTypesOpen(false)} />}
-      {list.length === 0 ? (
-        <Card>
-          <Empty icon={<CalendarPlus size={20} />} title={tr("Belum ada ibadah bulan ini")} body={tr("Gunakan “Buat rutin bulanan” untuk membuat ibadah mingguan sekaligus.")} />
-        </Card>
-      ) : (
-        <Card className="divide-y divide-line">
-          {list.map((s) => {
-            const filled = assignments.filter((a) => a.serviceId === s.id && a.userId).length;
-            const total = ministries.filter((m) => s.ministries.includes(m.id)).reduce((n, m) => n + positionsOf(s, m).length, 0);
-            return (
-              <button key={s.id} onClick={() => setEditing(s)} className="w-full text-left px-4 py-3 hover:bg-surface flex items-center gap-3">
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium flex items-center gap-1.5">
-                    {formatDateLong(s.date)}
-                    {isSpecial(s) && <SlidersHorizontal size={13} className="text-brand" aria-label={tr("Formasi khusus")} />}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[length:calc(12px*var(--fs))] text-ink-soft mt-0.5">
-                    {serviceLine(s)}
-                    {s.location && <span>· {s.location}</span>}
-                    {s.typeId && serviceTypes.find((t) => t.id === s.typeId) && (
-                      <span className="rounded-full border border-line px-1.5 text-[length:calc(11px*var(--fs))]">{serviceTypes.find((t) => t.id === s.typeId)!.name}</span>
-                    )} <ServiceLabel label={s.label} />
-                  </div>
-                  <div className="flex flex-wrap gap-1 mt-1.5">
-                    {s.ministries.map((id) => {
-                      const m = ministries.find((x) => x.id === id);
-                      return m ? <span key={id} className="h-1.5 w-5 rounded-full" style={{ background: m.color }} title={m.name} /> : null;
-                    })}
-                  </div>
-                </div>
-                <span className={cn("text-xs font-semibold", filled === total ? "text-success" : "text-warning-ink")}>
-                  {filled}/{total}
-                </span>
-                <Pencil size={14} className="text-ink-soft" />
-              </button>
-            );
-          })}
-        </Card>
-      )}
-      {editing && <ServiceModal service={editing === "new" ? undefined : editing} defaultDate={`${month}-01`} onClose={() => setEditing(null)} />}
-      {bulk && <BulkModal year={cursor.y} month={cursor.m} onClose={() => setBulk(false)} />}
-    </>
+        {editing && <ServiceModal service={editing === "new" ? undefined : editing} defaultDate={`${month}-01`} onClose={() => setEditing(null)} />}
+        {bulk && <BulkModal year={cursor.y} month={cursor.m} onClose={() => setBulk(false)} />}
+      </div>
+    </div>
   );
 }
 
@@ -224,7 +281,9 @@ function ServiceModal({ service, defaultDate, onClose }: { service?: Service; de
     const posOf = (mid: string) => next.customPositions?.[mid] ?? template(mid);
     // komisi unticked, or posisi removed from this ibadah: their people would stay scheduled but invisible (and still clash)
     const dropped = service
-      ? assignments.filter((a) => a.serviceId === service.id && a.userId && (!next.ministries.includes(a.ministryId) || !posOf(a.ministryId).includes(a.position)))
+      ? assignments.filter(
+          (a) => a.serviceId === service.id && a.userId && (!next.ministries.includes(a.ministryId) || !posOf(a.ministryId).includes(a.position)),
+        )
       : [];
     if (dropped.length) {
       const names = [...new Set(dropped.map((a) => ministries.find((m) => m.id === a.ministryId)?.name ?? a.ministryId))].join(", ");
@@ -233,7 +292,10 @@ function ServiceModal({ service, defaultDate, onClose }: { service?: Service; de
         !(await ask({
           title: posisiDropped ? tr("Ubah formasi ibadah ini?") : tr("Hapus komisi dari ibadah ini?"),
           message: posisiDropped
-            ? tr("{n} pelayan di {names} akan dikeluarkan dari ibadah ini karena komisi atau posisinya dihapus, dan diberi notifikasi.", { n: dropped.length, names })
+            ? tr("{n} pelayan di {names} akan dikeluarkan dari ibadah ini karena komisi atau posisinya dihapus, dan diberi notifikasi.", {
+                n: dropped.length,
+                names,
+              })
             : tr("{n} pelayan dari {names} akan dikeluarkan dari ibadah ini dan diberi notifikasi.", { n: dropped.length, names }),
           confirmText: tr("Ya, simpan"),
           tone: "warning",
@@ -249,8 +311,20 @@ function ServiceModal({ service, defaultDate, onClose }: { service?: Service; de
     onClose();
   };
   const remove = async () => {
-    if (!service || !(await ask({ title: tr("Hapus ibadah ini?"), message: tr("Seluruh jadwal pelayan di ibadah ini ikut terhapus."), confirmText: tr("Hapus"), tone: "danger" }))) return;
-    await deleteService(service.id, assignments.filter((a) => a.serviceId === service.id).map((a) => a.id));
+    if (
+      !service ||
+      !(await ask({
+        title: tr("Hapus ibadah ini?"),
+        message: tr("Seluruh jadwal pelayan di ibadah ini ikut terhapus."),
+        confirmText: tr("Hapus"),
+        tone: "danger",
+      }))
+    )
+      return;
+    await deleteService(
+      service.id,
+      assignments.filter((a) => a.serviceId === service.id).map((a) => a.id),
+    );
     toast(tr("Ibadah dihapus"));
     onClose();
   };
@@ -258,7 +332,14 @@ function ServiceModal({ service, defaultDate, onClose }: { service?: Service; de
   return (
     <Modal open onClose={onClose} title={service ? tr("Ubah ibadah") : tr("Tambah ibadah")}>
       {serviceTypes.length > 0 && (
-        <Field label={tr("Jenis ibadah")} hint={service ? tr("Menghubungkan ke jenis lain tidak mengubah isi ibadah ini.") : tr("Memilih jenis mengisi nama, sesi, jam, lokasi & komisi dari jenisnya.")}>
+        <Field
+          label={tr("Jenis ibadah")}
+          hint={
+            service
+              ? tr("Menghubungkan ke jenis lain tidak mengubah isi ibadah ini.")
+              : tr("Memilih jenis mengisi nama, sesi, jam, lokasi & komisi dari jenisnya.")
+          }
+        >
           <Select
             value={form.typeId ?? ""}
             ariaLabel={tr("Jenis ibadah")}
@@ -267,7 +348,15 @@ function ServiceModal({ service, defaultDate, onClose }: { service?: Service; de
               if (!t) return set({ typeId: null });
               // a new service takes the type's defaults; an existing one is only linked
               if (service) return set({ typeId: t.id });
-              set({ typeId: t.id, title: t.title, session: t.session ?? "", time: t.time, briefingTime: t.briefingTime ?? "", location: t.location ?? "", ministries: t.ministries });
+              set({
+                typeId: t.id,
+                title: t.title,
+                session: t.session ?? "",
+                time: t.time,
+                briefingTime: t.briefingTime ?? "",
+                location: t.location ?? "",
+                ministries: t.ministries,
+              });
             }}
             options={[
               ...serviceTypes.map((t) => ({ value: t.id, label: t.name, description: typeSchedule(t), icon: <Layers size={17} /> })),
@@ -281,7 +370,13 @@ function ServiceModal({ service, defaultDate, onClose }: { service?: Service; de
           <input className={inputCls} value={form.title} onChange={(e) => set({ title: e.target.value })} />
         </Field>
         <Field label={tr("Sesi")}>
-          <input className={inputCls} list="sessions" value={form.session ?? ""} onChange={(e) => set({ session: e.target.value })} placeholder={tr("Sesi 1")} />
+          <input
+            className={inputCls}
+            list="sessions"
+            value={form.session ?? ""}
+            onChange={(e) => set({ session: e.target.value })}
+            placeholder={tr("Sesi 1")}
+          />
           <datalist id="sessions">
             {SESSIONS.map((x) => tr(x)).map((l) => (
               <option key={l} value={l} />
@@ -301,7 +396,13 @@ function ServiceModal({ service, defaultDate, onClose }: { service?: Service; de
         </Field>
       </div>
       <Field label={tr("Lokasi / ruangan")}>
-        <input className={inputCls} list="locations" value={form.location ?? ""} onChange={(e) => set({ location: e.target.value })} placeholder={tr("Ruang Ibadah Utama")} />
+        <input
+          className={inputCls}
+          list="locations"
+          value={form.location ?? ""}
+          onChange={(e) => set({ location: e.target.value })}
+          placeholder={tr("Ruang Ibadah Utama")}
+        />
         <datalist id="locations">
           {LOCATIONS.map((x) => tr(x)).map((l) => (
             <option key={l} value={l} />
@@ -309,7 +410,13 @@ function ServiceModal({ service, defaultDate, onClose }: { service?: Service; de
         </datalist>
       </Field>
       <Field label={tr("Label acara")} hint={tr("Nama acaranya, mis. Natal atau Perjamuan Kudus. Tampil di jadwal semua pelayan & di ekspor WhatsApp.")}>
-        <input className={inputCls} list="labels" value={form.label ?? ""} onChange={(e) => set({ label: e.target.value })} placeholder={tr("mis. Perjamuan Kudus")} />
+        <input
+          className={inputCls}
+          list="labels"
+          value={form.label ?? ""}
+          onChange={(e) => set({ label: e.target.value })}
+          placeholder={tr("mis. Perjamuan Kudus")}
+        />
         <datalist id="labels">
           {LABELS.map((x) => tr(x)).map((l) => (
             <option key={l} value={l} />
@@ -322,13 +429,20 @@ function ServiceModal({ service, defaultDate, onClose }: { service?: Service; de
       </div>
       <div className={cn("mb-3 rounded-2xl border p-3 transition-colors", special ? "border-brand/50 bg-brand-soft/50" : "border-line")}>
         <label className="flex items-start gap-3 cursor-pointer">
-          <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-[var(--color-brand)]" checked={special} onChange={(e) => toggleSpecial(e.target.checked)} />
+          <input
+            type="checkbox"
+            className="mt-1 h-5 w-5 shrink-0 accent-[var(--color-brand)]"
+            checked={special}
+            onChange={(e) => toggleSpecial(e.target.checked)}
+          />
           <span className="min-w-0">
             <span className="flex items-center gap-1.5 font-semibold">
               <SlidersHorizontal size={15} className="text-brand" /> {tr("Formasi khusus")}
             </span>
             <span className="block text-[length:calc(12px*var(--fs))] text-ink-soft mt-0.5">
-              {tr("Untuk acara khusus seperti Natal atau Paskah: posisi tiap komisi bisa diubah hanya untuk ibadah ini, di sini atau oleh koordinatornya di Atur Jadwal. Ibadah lain tidak berubah. Hanya terlihat oleh koordinator & admin.")}
+              {tr(
+                "Untuk acara khusus seperti Natal atau Paskah: posisi tiap komisi bisa diubah hanya untuk ibadah ini, di sini atau oleh koordinatornya di Atur Jadwal. Ibadah lain tidak berubah. Hanya terlihat oleh koordinator & admin.",
+              )}
             </span>
           </span>
         </label>
@@ -365,7 +479,9 @@ function ServiceModal({ service, defaultDate, onClose }: { service?: Service; de
       </div>
       {emptyKomisi.length > 0 && (
         <p className="text-[length:calc(12px*var(--fs))] text-danger-ink mt-2">
-          {tr("Setiap komisi butuh minimal satu posisi: {names}.", { names: emptyKomisi.map((id) => ministries.find((m) => m.id === id)?.name ?? id).join(", ") })}
+          {tr("Setiap komisi butuh minimal satu posisi: {names}.", {
+            names: emptyKomisi.map((id) => ministries.find((m) => m.id === id)?.name ?? id).join(", "),
+          })}
         </p>
       )}
     </Modal>
@@ -517,13 +633,21 @@ function BulkModal({ year, month, onClose }: { year: number; month: number; onCl
         <MinistryPicker value={sel} onChange={setSel} />
       </div>
       <p className="text-[length:calc(13px*var(--fs))] text-ink-soft mb-3">
-        {tr("Akan dibuat")} <b>{toCreate.length}</b> {tr("ibadah")}{dates.length > toCreate.length && tr(" ({p} sudah ada, dilewati)", { p: dates.length - toCreate.length })}.
+        {tr("Akan dibuat")} <b>{toCreate.length}</b> {tr("ibadah")}
+        {dates.length > toCreate.length && tr(" ({p} sudah ada, dilewati)", { p: dates.length - toCreate.length })}.
       </p>
       <Button
         className="w-full"
         disabled={!toCreate.length || !sel.length}
         onClick={async () => {
-          if (!(await ask({ title: tr("Buat {n} ibadah?", { n: toCreate.length }), message: tr("{title} · {time}, {n} tanggal.", { title, time, n: toCreate.length }), confirmText: tr("Buat") }))) return;
+          if (
+            !(await ask({
+              title: tr("Buat {n} ibadah?", { n: toCreate.length }),
+              message: tr("{title} · {time}, {n} tanggal.", { title, time, n: toCreate.length }),
+              confirmText: tr("Buat"),
+            }))
+          )
+            return;
           const items: Service[] = toCreate.map((date) => ({
             id: `svc-${date}-${time.replace(":", "")}-${Math.random().toString(36).slice(2, 6)}`,
             date,
@@ -558,66 +682,78 @@ function ServantsAdmin() {
   const list = useMemo(
     () =>
       users.filter(
-        (u) => (filter === "all" || u.ministries.includes(filter) || (filter === "coord" && u.role !== "servant")) && u.name.toLowerCase().includes(q.toLowerCase()),
+        (u) =>
+          (filter === "all" || u.ministries.includes(filter) || (filter === "coord" && u.role !== "servant")) && u.name.toLowerCase().includes(q.toLowerCase()),
       ),
     [users, q, filter],
   );
 
   return (
-    <>
-      <Button className="w-full mb-3" onClick={() => setAdding(true)}>
-        <UserPlus size={16} /> {tr("Tambah akun baru")}
-      </Button>
-      <div className="relative mb-3">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
-        <input className={cn(inputCls, "pl-9")} placeholder={tr("Cari pelayan…")} value={q} onChange={(e) => setQ(e.target.value)} />
+    <div className="lg:grid lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:gap-12 xl:gap-16 lg:items-start">
+      <div className="lg:sticky lg:top-20">
+        <Button className="w-full mb-3" onClick={() => setAdding(true)}>
+          <UserPlus size={16} /> {tr("Tambah akun baru")}
+        </Button>
+        <div className="relative mb-3">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
+          <input className={cn(inputCls, "pl-9")} placeholder={tr("Cari pelayan…")} value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <div className="mb-3">
+          <Select
+            value={filter}
+            onChange={setFilter}
+            ariaLabel={tr("Komisi")}
+            options={[
+              { value: "all", label: tr("Semua"), description: tr("{n} pelayan", { n: users.length }) },
+              { value: "coord", label: tr("Koordinator/Admin"), description: tr("{n} pelayan", { n: users.filter((u) => u.role !== "servant").length }) },
+              ...ministries.map((m) => ({
+                value: m.id,
+                label: m.name,
+                color: m.color,
+                description: tr("{n} pelayan", { n: users.filter((u) => u.ministries.includes(m.id)).length }),
+              })),
+            ]}
+          />
+        </div>
       </div>
-      <div className="mb-3">
-        <Select
-          value={filter}
-          onChange={setFilter}
-          ariaLabel={tr("Komisi")}
-          options={[
-            { value: "all", label: tr("Semua"), description: tr("{n} pelayan", { n: users.length }) },
-            { value: "coord", label: tr("Koordinator/Admin"), description: tr("{n} pelayan", { n: users.filter((u) => u.role !== "servant").length }) },
-            ...ministries.map((m) => ({ value: m.id, label: m.name, color: m.color, description: tr("{n} pelayan", { n: users.filter((u) => u.ministries.includes(m.id)).length }) })),
-          ]}
-        />
+      <div>
+        <SectionTitle>
+          {list.length} {tr("pelayan")}
+        </SectionTitle>
+        <Card className="divide-y divide-line">
+          {list.map((u) => (
+            <button key={u.id} onClick={() => setEditing(u)} className="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-surface">
+              <Avatar name={u.name} src={u.photoUrl} size={38} />
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-medium truncate flex items-center gap-1.5">
+                  {u.name}
+                  {u.active === false ? (
+                    <Badge className="bg-danger-soft text-danger-ink">{tr("Nonaktif")}</Badge>
+                  ) : (
+                    !isAvailableNow(u) && <Badge className="bg-surface text-ink-soft">{tr("OFF")}</Badge>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1 mt-0.5">
+                  {u.role !== "servant" && <Badge className="bg-brand-soft text-brand capitalize">{u.role}</Badge>}
+                  {u.ministries.map((id) => {
+                    const m = ministries.find((x) => x.id === id);
+                    return m ? (
+                      <Badge key={id} color={m.color}>
+                        {m.name}
+                      </Badge>
+                    ) : null;
+                  })}
+                </div>
+              </div>
+              <Pencil size={14} className="text-ink-soft" />
+            </button>
+          ))}
+        </Card>
+        {!list.length && <Empty icon={<Search size={20} />} title={tr("Tidak ditemukan")} />}
       </div>
-      <SectionTitle>{list.length} {tr("pelayan")}</SectionTitle>
-      <Card className="divide-y divide-line">
-        {list.map((u) => (
-          <button key={u.id} onClick={() => setEditing(u)} className="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-surface">
-            <Avatar name={u.name} src={u.photoUrl} size={38} />
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-medium truncate flex items-center gap-1.5">
-                {u.name}
-                {u.active === false ? (
-                  <Badge className="bg-danger-soft text-danger-ink">{tr("Nonaktif")}</Badge>
-                ) : (
-                  !isAvailableNow(u) && <Badge className="bg-surface text-ink-soft">{tr("OFF")}</Badge>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1 mt-0.5">
-                {u.role !== "servant" && <Badge className="bg-brand-soft text-brand capitalize">{u.role}</Badge>}
-                {u.ministries.map((id) => {
-                  const m = ministries.find((x) => x.id === id);
-                  return m ? (
-                    <Badge key={id} color={m.color}>
-                      {m.name}
-                    </Badge>
-                  ) : null;
-                })}
-              </div>
-            </div>
-            <Pencil size={14} className="text-ink-soft" />
-          </button>
-        ))}
-      </Card>
-      {!list.length && <Empty icon={<Search size={20} />} title={tr("Tidak ditemukan")} />}
       {editing && <UserModal user={editing} onClose={() => setEditing(null)} />}
       {adding && <AddAccountModal onClose={() => setAdding(false)} />}
-    </>
+    </div>
   );
 }
 
@@ -680,7 +816,9 @@ function UserModal({ user, onClose }: { user: UserProfile; onClose: () => void }
               );
             })}
           </div>
-          <p className="text-[length:calc(12px*var(--fs))] text-ink-soft mt-2">{tr("Koordinator bisa mengatur posisi per komisi di menu Peran. Pengaturan itu yang dipakai untuk komisinya.")}</p>
+          <p className="text-[length:calc(12px*var(--fs))] text-ink-soft mt-2">
+            {tr("Koordinator bisa mengatur posisi per komisi di menu Peran. Pengaturan itu yang dipakai untuk komisinya.")}
+          </p>
         </div>
       )}
       <Button
@@ -700,7 +838,16 @@ function UserModal({ user, onClose }: { user: UserProfile; onClose: () => void }
             variant="secondary"
             onClick={async () => {
               const on = user.active === false;
-              if (!on && !(await ask({ title: tr("Nonaktifkan {name}?", { name: user.name }), message: tr("Ia tidak bisa masuk dan tugas mendatangnya dikosongkan. Bisa diaktifkan lagi kapan saja."), confirmText: tr("Nonaktifkan"), tone: "warning" }))) return;
+              if (
+                !on &&
+                !(await ask({
+                  title: tr("Nonaktifkan {name}?", { name: user.name }),
+                  message: tr("Ia tidak bisa masuk dan tugas mendatangnya dikosongkan. Bisa diaktifkan lagi kapan saja."),
+                  confirmText: tr("Nonaktifkan"),
+                  tone: "warning",
+                }))
+              )
+                return;
               await setAccountActive(user, on, assignments, todayISO(), sDate);
               toast(on ? tr("Akun diaktifkan kembali") : tr("Akun dinonaktifkan"));
               onClose();
@@ -711,7 +858,15 @@ function UserModal({ user, onClose }: { user: UserProfile; onClose: () => void }
           <Button
             variant="danger"
             onClick={async () => {
-              if (!(await ask({ title: tr("Hapus akun {name}?", { name: user.name }), message: tr("Tugas mendatangnya akan dikosongkan. Tindakan ini tidak bisa dibatalkan."), confirmText: tr("Hapus akun"), tone: "danger" }))) return;
+              if (
+                !(await ask({
+                  title: tr("Hapus akun {name}?", { name: user.name }),
+                  message: tr("Tugas mendatangnya akan dikosongkan. Tindakan ini tidak bisa dibatalkan."),
+                  confirmText: tr("Hapus akun"),
+                  tone: "danger",
+                }))
+              )
+                return;
               await deleteAccount(user, assignments, todayISO(), sDate);
               toast(tr("Akun dihapus"));
               onClose();
@@ -739,11 +894,17 @@ function AddAccountModal({ onClose }: { onClose: () => void }) {
   const [created, setCreated] = useState<{ name: string; username: string; password: string; phone: string } | null>(null);
 
   if (created) {
-    const text = tr("Halo {p}! Akun GraceFlow {p2} kamu sudah dibuat 🙏\n\nBuka: {origin}/login\nUsername: {username}\nKata sandi: {password}\n\nSetelah masuk, hubungkan emailmu di menu Profil → Akun & login.", { p: created.name.split(" ")[0], p2: church?.name ?? "", origin: window.location.origin, username: created.username, password: created.password });
+    const text = tr(
+      "Halo {p}! Akun GraceFlow {p2} kamu sudah dibuat 🙏\n\nBuka: {origin}/login\nUsername: {username}\nKata sandi: {password}\n\nSetelah masuk, hubungkan emailmu di menu Profil → Akun & login.",
+      { p: created.name.split(" ")[0], p2: church?.name ?? "", origin: window.location.origin, username: created.username, password: created.password },
+    );
     const wa = created.phone.replace(/\D/g, "").replace(/^0/, "62");
     return (
       <Modal open onClose={onClose} title={tr("Akun berhasil dibuat")}>
-        <p className="text-sm text-ink-soft mb-3">{tr("Berikan data masuk ini ke")} {created.name}{tr(". Emailnya bisa ia hubungkan sendiri nanti di Profil.")}</p>
+        <p className="text-sm text-ink-soft mb-3">
+          {tr("Berikan data masuk ini ke")} {created.name}
+          {tr(". Emailnya bisa ia hubungkan sendiri nanti di Profil.")}
+        </p>
         <div className="rounded-xl bg-brand-soft p-4 space-y-1.5 text-sm">
           <p>
             {tr("Username:")} <b className="font-mono">{created.username}</b>
@@ -781,7 +942,15 @@ function AddAccountModal({ onClose }: { onClose: () => void }) {
           setBusy(true);
           setError("");
           try {
-            await createAccount(church!.id, { name: name.trim(), username, password, phone: phone.trim(), role, ministries: ministryIds, coordinatorOf: coordOf });
+            await createAccount(church!.id, {
+              name: name.trim(),
+              username,
+              password,
+              phone: phone.trim(),
+              role,
+              ministries: ministryIds,
+              coordinatorOf: coordOf,
+            });
             celebrate(tr("Akun {name} dibuat", { name }));
             setCreated({ name: name.trim(), username, password, phone: phone.trim() });
           } catch (err) {
@@ -795,8 +964,19 @@ function AddAccountModal({ onClose }: { onClose: () => void }) {
           <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} required />
         </Field>
         <UsernameField value={username} onChange={setUsername} />
-        <Field label={tr("Kata sandi awal")} hint={demo ? tr("Mode demo: kata sandi tidak dipakai.") : tr("Minimal 6 karakter. Akan ditampilkan setelah akun dibuat untuk diberikan ke pelayan.")}>
-          <input type="text" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoComplete="new-password" />
+        <Field
+          label={tr("Kata sandi awal")}
+          hint={demo ? tr("Mode demo: kata sandi tidak dipakai.") : tr("Minimal 6 karakter. Akan ditampilkan setelah akun dibuat untuk diberikan ke pelayan.")}
+        >
+          <input
+            type="text"
+            className={inputCls}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            minLength={6}
+            autoComplete="new-password"
+          />
         </Field>
         <Field label={tr("No. WhatsApp")}>
           <input className={inputCls} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="08xxxxxxxxxx" />
@@ -935,14 +1115,18 @@ function MinistriesAdmin() {
                 <div className="flex items-center gap-2">
                   <span className="h-3 w-3 rounded-full" style={{ background: m.color }} />
                   <span className="font-semibold flex-1">{m.name}</span>
-                  <span className="text-xs text-ink-soft">{members} {tr("anggota")}</span>
+                  <span className="text-xs text-ink-soft">
+                    {members} {tr("anggota")}
+                  </span>
                 </div>
                 <div className="flex flex-wrap gap-1 mt-2">
                   {m.positions.map((p) => (
                     <Badge key={p}>{p}</Badge>
                   ))}
                 </div>
-                <div className="text-[length:calc(12px*var(--fs))] text-ink-soft mt-2">{tr("Koordinator:")} {coords.map((c) => c.name).join(", ") || "—"}</div>
+                <div className="text-[length:calc(12px*var(--fs))] text-ink-soft mt-2">
+                  {tr("Koordinator:")} {coords.map((c) => c.name).join(", ") || "—"}
+                </div>
               </Card>
             </button>
           );
@@ -979,7 +1163,15 @@ function MinistryModal({ ministry, onClose }: { ministry?: Ministry; onClose: ()
             variant="danger"
             aria-label={tr("Hapus komisi")}
             onClick={async () => {
-              if (!(await ask({ title: tr("Hapus komisi {name}?", { name: ministry.name }), message: tr("Posisi dan jadwal komisi ini tidak akan tampil lagi."), confirmText: tr("Hapus"), tone: "danger" }))) return;
+              if (
+                !(await ask({
+                  title: tr("Hapus komisi {name}?", { name: ministry.name }),
+                  message: tr("Posisi dan jadwal komisi ini tidak akan tampil lagi."),
+                  confirmText: tr("Hapus"),
+                  tone: "danger",
+                }))
+              )
+                return;
               await deleteMinistry(ministry.id);
               onClose();
             }}
@@ -991,7 +1183,12 @@ function MinistryModal({ ministry, onClose }: { ministry?: Ministry; onClose: ()
           className="flex-1"
           disabled={!name.trim() || finalPositions.length === 0}
           onClick={async () => {
-            const id = ministry?.id ?? name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+            const id =
+              ministry?.id ??
+              name
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-|-$/g, "");
             const data: Ministry = {
               ...(ministry ?? {}), // keeps the coordinators' groups
               id,
@@ -1092,8 +1289,11 @@ function InviteCard({ church }: { church: Church }) {
 
   const link = inviteLink(church.inviteCode);
   const shareText =
-    tr("Halo! Yuk gabung tim pelayanan {name} di GraceFlow 🙏\n\nBuka: {link}\nAtau masukkan kode undangan: *{inviteCode}*", { name: church.name, link, inviteCode: church.inviteCode }) +
-    (exp ? "\n" + tr("Kode berlaku sampai {until}.", { until }) : "");
+    tr("Halo! Yuk gabung tim pelayanan {name} di GraceFlow 🙏\n\nBuka: {link}\nAtau masukkan kode undangan: *{inviteCode}*", {
+      name: church.name,
+      link,
+      inviteCode: church.inviteCode,
+    }) + (exp ? "\n" + tr("Kode berlaku sampai {until}.", { until }) : "");
 
   return (
     <Card className="p-4">
@@ -1130,7 +1330,15 @@ function InviteCard({ church }: { church: Church }) {
         className="mt-3 text-xs text-danger-ink flex items-center gap-1 disabled:opacity-50"
         disabled={busy}
         onClick={async () => {
-          if (!(await ask({ title: tr("Tutup kode undangan?"), message: tr("Kode ini langsung tidak berlaku. Anggota yang sudah bergabung tidak terpengaruh."), confirmText: tr("Tutup kode"), tone: "warning" }))) return;
+          if (
+            !(await ask({
+              title: tr("Tutup kode undangan?"),
+              message: tr("Kode ini langsung tidak berlaku. Anggota yang sudah bergabung tidak terpengaruh."),
+              confirmText: tr("Tutup kode"),
+              tone: "warning",
+            }))
+          )
+            return;
           await run(() => closeInviteCode(church), tr("Kode undangan ditutup"));
         }}
       >
@@ -1176,7 +1384,9 @@ function ChurchSettings() {
 
       <SectionTitle>{tr("Warna gereja")}</SectionTitle>
       <Card className="p-4">
-        <p className="text-[length:calc(13px*var(--fs))] text-ink-soft mb-3">{tr("Warna aksen default untuk semua anggota. Anggota tetap bisa memilih warnanya sendiri di Profil.")}</p>
+        <p className="text-[length:calc(13px*var(--fs))] text-ink-soft mb-3">
+          {tr("Warna aksen default untuk semua anggota. Anggota tetap bisa memilih warnanya sendiri di Profil.")}
+        </p>
         <div className="flex flex-wrap gap-2.5">
           {ACCENT_PRESETS.map((a) => {
             const selected = (church.accent ?? null) === a.value;
@@ -1197,7 +1407,13 @@ function ChurchSettings() {
             className="relative h-9 w-9 rounded-full overflow-hidden border border-line cursor-pointer"
             style={{ background: "conic-gradient(#ef4444, #f59e0b, #22c55e, #06b6d4, #6366f1, #d946ef, #ef4444)" }}
           >
-            <input type="color" className="absolute inset-0 opacity-0 cursor-pointer" value={church.accent ?? "#3d5a80"} onChange={(e) => updateChurch(church.id, { accent: e.target.value })} aria-label={tr("Warna kustom")} />
+            <input
+              type="color"
+              className="absolute inset-0 opacity-0 cursor-pointer"
+              value={church.accent ?? "#3d5a80"}
+              onChange={(e) => updateChurch(church.id, { accent: e.target.value })}
+              aria-label={tr("Warna kustom")}
+            />
           </label>
         </div>
       </Card>
