@@ -572,17 +572,17 @@ function ServantsAdmin() {
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
         <input className={cn(inputCls, "pl-9")} placeholder={tr("Cari pelayan…")} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
-      <div className="flex gap-2 overflow-x-auto scrollbar-none -mx-4 px-4 mb-3">
-        {[{ id: "all", name: tr("Semua") }, { id: "coord", name: tr("Koordinator/Admin") }, ...ministries].map((m) => (
-          <button
-            key={m.id}
-            onClick={() => setFilter(m.id)}
-            aria-pressed={filter === m.id}
-            className={cn("shrink-0 min-h-10 rounded-full border px-4 py-2 text-[length:calc(15px*var(--fs))] font-medium active:scale-[.97] transition", filter === m.id ? "bg-brand text-white border-brand shadow-sm" : "bg-card border-line text-ink")}
-          >
-            {m.name}
-          </button>
-        ))}
+      <div className="mb-3">
+        <Select
+          value={filter}
+          onChange={setFilter}
+          ariaLabel={tr("Komisi")}
+          options={[
+            { value: "all", label: tr("Semua"), description: tr("{n} pelayan", { n: users.length }) },
+            { value: "coord", label: tr("Koordinator/Admin"), description: tr("{n} pelayan", { n: users.filter((u) => u.role !== "servant").length }) },
+            ...ministries.map((m) => ({ value: m.id, label: m.name, color: m.color, description: tr("{n} pelayan", { n: users.filter((u) => u.ministries.includes(m.id)).length }) })),
+          ]}
+        />
       </div>
       <SectionTitle>{list.length} {tr("pelayan")}</SectionTitle>
       <Card className="divide-y divide-line">

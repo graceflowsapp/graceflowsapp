@@ -357,6 +357,7 @@ export const EN: Record<string, string> = {
   "Belum ada jadwal dalam {w} minggu ke depan.": "No dates in the next {w} weeks.",
   "Ketuk peran untuk ON / OFF. Peran yang OFF tidak akan diberikan kepadamu.": "Tap a role to turn it ON / OFF. You won't be given roles that are OFF.",
   "{n}/{total} siap": "{n}/{total} ready",
+  "{n} pelayan": "{n} servants",
 
   /* ---------- Atur Jadwal ---------- */
   "Belum ada komisi yang kamu koordinasi": "You don't coordinate any ministry yet",
