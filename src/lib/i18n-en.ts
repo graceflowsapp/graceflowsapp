@@ -358,6 +358,16 @@ export const EN: Record<string, string> = {
   "Ketuk peran untuk ON / OFF. Peran yang OFF tidak akan diberikan kepadamu.": "Tap a role to turn it ON / OFF. You won't be given roles that are OFF.",
   "{n}/{total} siap": "{n}/{total} ready",
   "{n} pelayan": "{n} servants",
+  "Waktunya istirahat dan menikmati ibadah.": "Time to rest and enjoy the service.",
+  "Kamu sedang OFF": "You're OFF",
+  "Terima kasih sudah menolong!": "Thanks for stepping in!",
+  "Waktunya istirahat dan menikmati ibadah bersama jemaat.": "Time to rest and enjoy the service with the church.",
+  "istirahat juga penting": "rest matters too",
+  "jaga waktu teduhmu": "keep your quiet time",
+  "Siap melayani!": "Ready to serve!",
+  "Sudah konfirmasi": "Confirmed",
+  "Switch semua muncul setelah Admin mengatur jenis ibadah ini": "The all-dates switch appears once Admin sets this up as a service type",
+  "Berhalangan · menunggu pengganti": "Can't come · waiting for a replacement",
 
   /* ---------- Atur Jadwal ---------- */
   "Belum ada komisi yang kamu koordinasi": "You don't coordinate any ministry yet",

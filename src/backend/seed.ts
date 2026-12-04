@@ -2,6 +2,7 @@ import type { Account, AppNotification, Assignment, Church, Ministry, Service, U
 import type { DemoDB } from "./store";
 import { nowISO, toISODate, weekdaysInMonth } from "@/lib/dates";
 import { smartFill } from "@/lib/scheduling";
+import { planTypesFromServices } from "@/lib/serviceTypes";
 
 export const DEMO_USERS = {
   admin: "u-admin",
@@ -275,7 +276,12 @@ export function buildSeed(): DemoDB {
     put("inviteCodes", [{ id: c.inviteCode, code: c.inviteCode, churchId: c.id }]);
     put(`churches/${c.id}/members`, data.users);
     put(`churches/${c.id}/ministries`, data.ministries);
-    put(`churches/${c.id}/services`, data.services);
+    // the demo starts with jenis ibadah already set up (as if Admin ran "Buat & hubungkan otomatis")
+    let n = 0;
+    const plan = planTypesFromServices(data.services, [], () => `type-${c.id}-${++n}`);
+    const typeOf = new Map(plan.links.map((l) => [l.serviceId, l.typeId]));
+    put(`churches/${c.id}/serviceTypes`, plan.newTypes);
+    put(`churches/${c.id}/services`, data.services.map((s) => ({ ...s, typeId: typeOf.get(s.id) ?? null })));
     put(`churches/${c.id}/assignments`, data.assignments);
     put(`churches/${c.id}/notifications`, data.notifications);
     for (const u of data.users) {

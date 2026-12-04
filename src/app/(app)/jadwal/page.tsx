@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { CalendarCheck, CalendarDays, ChevronDown, ChevronRight } from "lucide-react";
 import { useApp } from "@/components/providers";
-import { Badge, Card, Empty, SectionTitle, cn } from "@/components/ui";
+import { Card, Collapse, Empty, SectionTitle, cn } from "@/components/ui";
 import { DutyCard, ServiceLabel, StatusBadge, TeamModal, serviceLine, useMyDuties, type Duty } from "@/components/duty";
 import { LegendDot, MonthCalendar, type DayMark } from "@/components/MonthCalendar";
 import { formatDateLong, formatDateShort, formatMonth, monthKey, todayISO } from "@/lib/dates";
@@ -22,14 +22,14 @@ export default function SchedulePage() {
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-4">{tr("Jadwal")}</h1>
+      <h1 className="text-xl font-bold">{tr("Jadwal")}</h1>
 
       <CollapsibleSection title={tr("Tugas terdekat")} hasContent={!!next}>
         {next ? (
           <DutyCard duty={next} highlight />
         ) : (
           <Card>
-            <Empty icon={<CalendarCheck size={20} />} title={tr("Belum ada tugas mendatang")} body={tr("Waktunya istirahat dan menikmati ibadah 💛")} />
+            <Empty icon={<CalendarCheck size={20} />} title={tr("Belum ada tugas mendatang")} body={tr("Waktunya istirahat dan menikmati ibadah.")} />
           </Card>
         )}
       </CollapsibleSection>
@@ -53,21 +53,21 @@ export default function SchedulePage() {
         )}
       </CollapsibleSection>
 
-      <SectionTitle>{tr("Kalender")}</SectionTitle>
-      <CalendarSection />
+      <section className="mt-5">
+        <SectionTitle>{tr("Kalender")}</SectionTitle>
+        <CalendarSection />
+      </section>
 
       {past.length > 0 && (
         <CollapsibleSection title={tr("Riwayat pelayanan ({n})", { n: past.length })} hasContent={false}>
           <Card className="divide-y divide-line">
             {past.slice(0, 30).map((d) => (
-              <div key={d.assignment.id} className="px-4 py-2.5 flex items-center justify-between text-sm">
-                <div>
-                  <div className="font-medium">{d.assignment.position}</div>
-                  <div className="text-[length:calc(12px*var(--fs))] text-ink-soft">
-                    {formatDateShort(d.service.date)} · {d.service.title}
-                  </div>
-                </div>
-                <Badge color={d.ministry.color}>{d.ministry.name}</Badge>
+              <div key={d.assignment.id} className="px-4 py-2 flex items-center gap-3 text-sm">
+                <span className="h-2 w-2 rounded-full shrink-0" style={{ background: d.ministry.color }} />
+                <span className="font-medium truncate">{d.assignment.position}</span>
+                <span className="ml-auto text-[length:calc(12px*var(--fs))] text-ink-soft whitespace-nowrap">
+                  {formatDateShort(d.service.date)} · {d.service.title}
+                </span>
               </div>
             ))}
           </Card>
@@ -86,18 +86,11 @@ function CollapsibleSection({ title, hasContent, children }: { title: ReactNode;
   const open = userOpen ?? hasContent;
   return (
     <section>
-      <button onClick={() => setUserOpen(!open)} className="w-full flex items-center justify-between gap-2 mt-6 mb-2 text-left" aria-expanded={open}>
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{title}</h2>
-        <ChevronDown size={16} className={cn("text-ink-soft transition shrink-0", open && "rotate-180")} />
+      <button onClick={() => setUserOpen(!open)} className="w-full flex items-center justify-between gap-2 mt-5 mb-2 text-left" aria-expanded={open}>
+        <h2 className="text-[length:calc(13px*var(--fs))] font-semibold text-ink-soft">{title}</h2>
+        <ChevronDown size={16} className={cn("text-ink-soft transition-transform duration-200 shrink-0", open && "rotate-180")} />
       </button>
-      {/* grid 0fr→1fr animates to the content's real height */}
-      <div
-        className={cn("grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none", open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}
-        aria-hidden={!open}
-        inert={!open}
-      >
-        <div className="min-h-0 overflow-hidden">{children}</div>
-      </div>
+      <Collapse open={open}>{children}</Collapse>
     </section>
   );
 }
@@ -105,10 +98,11 @@ function CollapsibleSection({ title, hasContent, children }: { title: ReactNode;
 /** Compact row; tap to open the full card (confirm, team, rehearsal). */
 function ExpandableDuty({ duty: d }: { duty: Duty }) {
   const [open, setOpen] = useState(false);
+  const [seen, setSeen] = useState(false); // keep the card mounted after the first open so closing animates
   const isPast = d.service.date < todayISO();
   return (
     <div className={cn(isPast && "opacity-60")}>
-      <button onClick={() => setOpen(!open)} className="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-surface" aria-expanded={open}>
+      <button onClick={() => (setOpen(!open), setSeen(true))} className="press w-full text-left px-4 py-2.5 flex items-center gap-3 hover:bg-surface" aria-expanded={open}>
         <div className="text-center w-10 shrink-0">
           <div className="text-[length:calc(10px*var(--fs))] uppercase text-ink-soft">{formatDateShort(d.service.date).split(",")[0]}</div>
           <div className="text-lg font-bold leading-none">{Number(d.service.date.slice(8))}</div>
@@ -120,13 +114,11 @@ function ExpandableDuty({ duty: d }: { duty: Duty }) {
           <div className="text-[length:calc(12px*var(--fs))] text-ink-soft truncate">{serviceLine(d.service)}</div>
         </div>
         {isPast ? <span className="text-[length:calc(11px*var(--fs))] text-ink-soft">{tr("Selesai")}</span> : <StatusBadge status={d.assignment.status} />}
-        <ChevronDown size={16} className={cn("text-ink-soft transition shrink-0", open && "rotate-180")} />
+        <ChevronDown size={16} className={cn("text-ink-soft transition-transform duration-200 shrink-0", open && "rotate-180")} />
       </button>
-      {open && (
-        <div className="px-3 pb-3 bg-surface/60">
-          <DutyCard duty={d} />
-        </div>
-      )}
+      <Collapse open={open}>
+        <div className="px-3 pb-3 bg-surface/60">{seen && <DutyCard duty={d} />}</div>
+      </Collapse>
     </div>
   );
 }
@@ -189,12 +181,12 @@ function CalendarSection() {
       {otherServices.length > 0 && (
         <Card className="divide-y divide-line mt-3">
           {otherServices.map((s) => (
-            <button key={s.id} onClick={() => setTeamOf(s)} className="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-surface">
+            <button key={s.id} onClick={() => setTeamOf(s)} className="press w-full text-left px-4 py-2.5 flex items-center gap-3 hover:bg-surface">
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-medium flex flex-wrap items-center gap-1.5">
                   {serviceLine(s)} <ServiceLabel label={s.label} />
                 </div>
-                <div className="text-[length:calc(12px*var(--fs))] text-ink-soft">{tr("Kamu tidak bertugas · lihat siapa yang melayani")}</div>
+                <div className="text-[length:calc(12px*var(--fs))] text-ink-soft">{tr("Lihat tim")}</div>
               </div>
               <ChevronRight size={16} className="text-ink-soft" />
             </button>

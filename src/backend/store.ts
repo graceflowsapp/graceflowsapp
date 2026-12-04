@@ -87,7 +87,7 @@ const firestoreRaw: Raw = {
 
 /* ---------------- Demo (localStorage) ---------------- */
 
-const STORAGE_KEY = "graceflow-demo-v4";
+const STORAGE_KEY = "graceflow-demo-v5";
 /** collection path -> id -> doc */
 export type DemoDB = Record<string, Record<string, Doc>>;
 

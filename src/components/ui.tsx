@@ -40,13 +40,13 @@ export function Button({
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
   // Only apply the default background when the caller doesn't pass its own bg-* class.
   const customBg = /(^|\s)bg-/.test(className ?? "");
-  return <div className={cn("rounded-2xl border border-line shadow-[0_1px_2px_rgba(0,0,0,.04)]", !customBg && "bg-card", className)}>{children}</div>;
+  return <div className={cn("rounded-2xl border border-line", !customBg && "bg-card", className)}>{children}</div>;
 }
 
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between mb-2 mt-6 first:mt-0">
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{children}</h2>
+    <div className="flex items-center justify-between mb-2 mt-5 first:mt-0">
+      <h2 className="text-[length:calc(13px*var(--fs))] font-semibold text-ink-soft">{children}</h2>
       {action}
     </div>
   );
@@ -196,6 +196,19 @@ export function Modal({
   );
 }
 
+/** Height-animated open/close body (grid 0fr → 1fr follows the content's real height). */
+export function Collapse({ open, children, className }: { open: boolean; children: ReactNode; className?: string }) {
+  return (
+    <div
+      className={cn("grid transition-[grid-template-rows,opacity] duration-300 ease-[var(--ease-out)] motion-reduce:transition-none", open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0", className)}
+      aria-hidden={!open}
+      inert={!open}
+    >
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </div>
+  );
+}
+
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
     <label className="block mb-3">
@@ -211,8 +224,8 @@ export const inputCls =
 
 export function Empty({ icon, title, body }: { icon: ReactNode; title: string; body?: string }) {
   return (
-    <div className="text-center py-10 px-6">
-      <div className="mx-auto mb-3 grid place-items-center h-12 w-12 rounded-2xl bg-surface text-ink-soft">{icon}</div>
+    <div className="text-center py-7 px-6">
+      <div className="mx-auto mb-2 grid place-items-center h-10 w-10 rounded-xl bg-surface text-ink-soft">{icon}</div>
       <p className="font-medium text-ink">{title}</p>
       {body && <p className="text-sm text-ink-soft mt-1">{body}</p>}
     </div>

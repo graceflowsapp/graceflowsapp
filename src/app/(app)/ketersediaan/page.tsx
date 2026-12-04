@@ -4,14 +4,14 @@ import { typeKey, typeSchedule } from "@/lib/serviceTypes";
 import { useMemo, useState, type ReactNode } from "react";
 import { CalendarOff, Check, ChevronDown, MapPin, Moon, X } from "lucide-react";
 import { useApp } from "@/components/providers";
-import { Card, Empty, Field, Toggle, cn, inputCls, toast } from "@/components/ui";
-import { ServiceLabel } from "@/components/duty";
+import { Card, Collapse, Empty, Field, SectionTitle, Toggle, cn, inputCls, toast } from "@/components/ui";
+import { DateTile, ServiceLabel } from "@/components/duty";
 import { respondAttendance, updateProfile } from "@/backend/actions";
-import { formatDateShort, parseISODate, toISODate, todayISO } from "@/lib/dates";
+import { formatDateShort, toISODate, todayISO } from "@/lib/dates";
 import { isAvailableNow, isAvailableOn, isPositionOn, positionKey, rolesFor, isTypeOff } from "@/lib/scheduling";
 import type { Service, ServiceType } from "@/lib/types";
 import { ask } from "@/lib/feedback";
-import { locale, tr } from "@/lib/i18n";
+import { tr } from "@/lib/i18n";
 
 const SEASONS = ["Ujian Kampus", "Cuti", "Di Luar Kota", "Sakit / Pemulihan", "Fokus Keluarga", "Istirahat Pelayanan"];
 const WEEKS_AHEAD = 8;
@@ -141,8 +141,7 @@ export default function AvailabilityPage() {
 
   return (
     <div>
-      <h1 className="text-xl font-bold">{tr("Availability (Ketersediaan)")}</h1>
-      <p className="text-sm text-ink-soft mt-0.5 mb-5">{tr("Atur kapan dan sebagai apa kamu bisa melayani. Koordinator dan Smart Fill mengikuti pengaturan ini.")}</p>
+      <h1 className="text-xl font-bold mb-3">{tr("Ketersediaan")}</h1>
 
       {/* General / season status */}
       <Card className={cn("p-4", !generalOn && "border-warning/40 bg-warning-soft/40")}>
@@ -182,19 +181,13 @@ export default function AvailabilityPage() {
       </Card>
 
       {/* Services, grouped per jenis ibadah */}
-      <div className="mt-7 mb-3 flex items-end justify-between gap-3">
-        <div>
-          <h2 className="font-semibold">{tr("Jadwal Ibadah")}</h2>
-          <p className="text-[length:calc(13px*var(--fs))] text-ink-soft">{tr("Ketuk ibadah untuk melihat tanggalnya. Switch di kanan mematikan semua jadwalnya, termasuk yang dibuat nanti.")}</p>
-        </div>
-        {offDates > 0 && <Chip tone="danger">{tr("{n} OFF", { n: offDates })}</Chip>}
-      </div>
+      <SectionTitle action={offDates > 0 && <Chip tone="danger">{tr("{n} OFF", { n: offDates })}</Chip>}>{tr("Jadwal Ibadah")}</SectionTitle>
       {groups.length === 0 ? (
         <Card>
           <Empty icon={<CalendarOff size={20} />} title={tr("Belum ada ibadah mendatang")} />
         </Card>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2">
           {groups.map((g) => {
             const typeOff = !!g.type && offTypes.includes(g.type.id);
             const off = g.services.filter((s) => !serviceOn(s)).length;
@@ -203,9 +196,7 @@ export default function AvailabilityPage() {
               <Chip tone="danger">{tr("OFF setiap minggu")}</Chip>
             ) : off > 0 ? (
               <Chip tone="warning">{tr("{n} dari {total} OFF", { n: off, total: g.services.length })}</Chip>
-            ) : (
-              <Chip tone="success">{g.services.length ? tr("Semua ON") : "ON"}</Chip>
-            );
+            ) : null;
             return (
               <Collapsible
                 key={g.key}
@@ -213,11 +204,12 @@ export default function AvailabilityPage() {
                 header={
                   <>
                     <div className={cn("font-semibold", typeOff && "text-ink-soft")}>{g.title}</div>
-                    {g.subtitle && <div className="text-[length:calc(12px*var(--fs))] text-ink-soft">{g.subtitle}</div>}
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      {chip}
-                      {duties > 0 && <Chip tone="brand">{tr("{n} tugas", { n: duties })}</Chip>}
+                    <div className="text-[length:calc(12px*var(--fs))] text-ink-soft">
+                      {g.subtitle}
+                      {duties > 0 && <span className="text-brand font-medium"> · {tr("{n} tugas", { n: duties })}</span>}
                     </div>
+                    {!g.type && <div className="text-[length:calc(11px*var(--fs))] text-ink-soft italic">{tr("Switch semua muncul setelah Admin mengatur jenis ibadah ini")}</div>}
+                    {chip && <div className="mt-1">{chip}</div>}
                   </>
                 }
                 action={
@@ -259,14 +251,8 @@ export default function AvailabilityPage() {
       )}
 
       {/* Per role */}
-      <div className="mt-7 mb-3 flex items-end justify-between gap-3">
-        <div>
-          <h2 className="font-semibold">{tr("Peran")}</h2>
-          <p className="text-[length:calc(13px*var(--fs))] text-ink-soft">{tr("Ketuk peran untuk ON / OFF. Peran yang OFF tidak akan diberikan kepadamu.")}</p>
-        </div>
-        {offRoles > 0 && <Chip tone="danger">{tr("{n} OFF", { n: offRoles })}</Chip>}
-      </div>
-      <div className="space-y-3">
+      <SectionTitle action={offRoles > 0 && <Chip tone="danger">{tr("{n} OFF", { n: offRoles })}</Chip>}>{tr("Peran")}</SectionTitle>
+      <div className="space-y-2">
         {roles.map(({ ministry, positions }) => {
           const onCount = positions.filter((p) => isPositionOn(me, ministry.id, p)).length;
           return (
@@ -277,13 +263,17 @@ export default function AvailabilityPage() {
                 <div className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: ministry.color }} />
                   <span className="font-semibold">{ministry.name}</span>
-                  <Chip tone={onCount === positions.length ? "success" : onCount === 0 ? "danger" : "warning"}>
-                    {tr("{n}/{total} siap", { n: onCount, total: positions.length })}
-                  </Chip>
+                  {onCount === positions.length ? (
+                    <span className="ml-auto text-[length:calc(12px*var(--fs))] text-ink-soft">{tr("{n}/{total} siap", { n: onCount, total: positions.length })}</span>
+                  ) : (
+                    <span className="ml-auto">
+                      <Chip tone={onCount === 0 ? "danger" : "warning"}>{tr("{n}/{total} siap", { n: onCount, total: positions.length })}</Chip>
+                    </span>
+                  )}
                 </div>
               }
             >
-              <div className="flex flex-wrap gap-2 p-4">
+              <div className="flex flex-wrap gap-2 p-3">
                 {positions.map((p) => {
                   const on = isPositionOn(me, ministry.id, p);
                   return (
@@ -341,21 +331,15 @@ function Collapsible({
   return (
     <Card className={cn("overflow-hidden", className)}>
       <div className="flex items-center">
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex-1 min-w-0 flex items-center gap-3 p-4 text-left hover:bg-surface/60 transition">
-          <ChevronDown size={18} className={cn("shrink-0 text-ink-soft transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")} />
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="press flex-1 min-w-0 flex items-center gap-2.5 px-3.5 py-3 text-left hover:bg-surface/60">
+          <ChevronDown size={16} className={cn("shrink-0 text-ink-soft transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")} />
           <div className="flex-1 min-w-0">{header}</div>
         </button>
-        {action && <div className="pr-4 pl-1">{action}</div>}
+        {action && <div className="pr-3.5 pl-1">{action}</div>}
       </div>
-      <div
-        className={cn("grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none", open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}
-        aria-hidden={!open}
-        inert={!open}
-      >
-        <div className="min-h-0 overflow-hidden">
-          <div className="border-t border-line">{children}</div>
-        </div>
-      </div>
+      <Collapse open={open}>
+        <div className="border-t border-line">{children}</div>
+      </Collapse>
     </Card>
   );
 }
@@ -378,14 +362,9 @@ function DateRow({
   showTitle: boolean;
   onChange: (v: boolean) => void;
 }) {
-  const d = parseISODate(s.date);
   return (
-    <li className={cn("flex items-center gap-3 px-4 py-3", !on && "bg-surface/50")}>
-      <div className={cn("w-12 shrink-0 rounded-xl border py-1 text-center leading-tight", on ? "border-line" : "border-danger/30 text-ink-soft")}>
-        <div className="text-[length:calc(10px*var(--fs))] uppercase text-ink-soft">{d.toLocaleDateString(locale(), { weekday: "short" })}</div>
-        <div className="text-lg font-bold">{d.getDate()}</div>
-        <div className="text-[length:calc(10px*var(--fs))] uppercase text-ink-soft">{d.toLocaleDateString(locale(), { month: "short" })}</div>
-      </div>
+    <li className={cn("flex items-center gap-3 px-3.5 py-2.5 transition-colors", !on && "bg-surface/60")}>
+      <DateTile date={s.date} muted={!on} />
       <div className="flex-1 min-w-0">
         {(showTitle || s.label) && (
           <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
@@ -400,16 +379,17 @@ function DateRow({
             </span>
           )}
         </div>
-        <div className="mt-1 flex flex-wrap items-center gap-1">
-          <span className={cn("text-[length:calc(11px*var(--fs))] font-semibold", on ? "text-success" : "text-danger-ink")}>
-            {on ? tr("ON (Bisa Melayani)") : (lockedReason ?? tr("OFF (Berhalangan)"))}
-          </span>
-          {duties.map((p) => (
-            <Chip key={p} tone="brand">
-              {tr("Bertugas:")} {p}
-            </Chip>
-          ))}
-        </div>
+        {(!on || duties.length > 0) && (
+          <div className="text-[length:calc(11px*var(--fs))] font-semibold">
+            {!on && <span className="text-danger-ink">{lockedReason ?? tr("OFF (Berhalangan)")}</span>}
+            {!on && duties.length > 0 && <span className="text-ink-soft"> · </span>}
+            {duties.length > 0 && (
+              <span className="text-brand">
+                {tr("Bertugas:")} {duties.join(", ")}
+              </span>
+            )}
+          </div>
+        )}
       </div>
       <div className={cn((lockedReason || busy) && "opacity-50 pointer-events-none")}>
         <Toggle checked={on} onChange={onChange} label={formatDateShort(s.date)} />

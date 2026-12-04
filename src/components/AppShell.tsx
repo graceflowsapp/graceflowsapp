@@ -160,7 +160,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 pt-5 pb-[max(5.5rem,calc(env(safe-area-inset-bottom)+4.5rem))]">{children}</main>
+      <main className="mx-auto max-w-3xl px-4 pt-4 pb-[max(5.5rem,calc(env(safe-area-inset-bottom)+4.5rem))]">
+        {children}
+      </main>
 
       {/* Floating help chatbot (bottom-right) */}
       <HelpChatbot />

@@ -5,11 +5,11 @@ import { Check, Clock, MapPin, Music2, Repeat2, Sparkles, Users, X } from "lucid
 import { useApp } from "./providers";
 import { Avatar, Badge, Button, Card, Field, Modal, cn, inputCls, toast } from "./ui";
 import { cancelSwap, requestSwap, respondAttendance } from "@/backend/actions";
-import { formatDateLong, formatDateTimeLocal, relativeDay, todayISO } from "@/lib/dates";
+import { formatDateLong, formatDateTimeLocal, parseISODate, relativeDay, todayISO } from "@/lib/dates";
 import { slotsForService, sortServices, swapCandidates } from "@/lib/scheduling";
 import type { Assignment, AttendanceStatus, Ministry, Service } from "@/lib/types";
 import { ask, celebrate, haptic } from "@/lib/feedback";
-import { tr } from "@/lib/i18n";
+import { locale, tr } from "@/lib/i18n";
 
 export interface Duty {
   assignment: Assignment;
@@ -67,6 +67,18 @@ export function StatusBadge({ status }: { status?: AttendanceStatus }) {
   return <Badge className="bg-surface text-ink-soft">{tr("Belum konfirmasi")}</Badge>;
 }
 
+/** Small calendar tile: "MIN / 6 / DES". */
+export function DateTile({ date, muted, className }: { date: string; muted?: boolean; className?: string }) {
+  const d = parseISODate(date);
+  return (
+    <div className={cn("w-11 shrink-0 self-start rounded-xl border py-1 text-center leading-tight", muted ? "border-line text-ink-soft" : "border-line bg-card", className)}>
+      <div className="text-[length:calc(10px*var(--fs))] uppercase text-ink-soft">{d.toLocaleDateString(locale(), { weekday: "short" })}</div>
+      <div className="text-base font-bold">{d.getDate()}</div>
+      <div className="text-[length:calc(10px*var(--fs))] uppercase text-ink-soft">{d.toLocaleDateString(locale(), { month: "short" })}</div>
+    </div>
+  );
+}
+
 export function DutyCard({ duty, highlight }: { duty: Duty; highlight?: boolean }) {
   const { service, ministry, assignment } = duty;
   const { me, users } = useApp();
@@ -83,122 +95,119 @@ export function DutyCard({ duty, highlight }: { duty: Duty; highlight?: boolean 
     setBusy(true);
     try {
       await respondAttendance({ a: assignment, me, service, status: "confirmed", users });
-      celebrate(tr("Siap melayani! 🙌"));
-      toast(tr("Koordinator sudah diberi tahu"));
+      celebrate(tr("Siap melayani!"));
     } finally {
       setBusy(false);
     }
   };
 
+  const meta = [
+    service.location && { icon: <MapPin size={13} />, text: service.location },
+    service.briefingTime && { icon: <Clock size={13} />, text: `${tr("Doa / briefing")} ${service.briefingTime}` },
+    rehearsal && { icon: <Music2 size={13} />, text: `${tr("Latihan")} ${formatDateTimeLocal(rehearsal.at)}${rehearsal.place ? ` @ ${rehearsal.place}` : ""}` },
+  ].filter(Boolean) as { icon: React.ReactNode; text: string }[];
+
   return (
-    <Card className={cn("overflow-hidden", highlight && "border-brand/30")}>
-      {highlight && (
-        <div className="bg-brand text-white px-4 py-3">
-          <div className="text-[length:calc(11px*var(--fs))] uppercase tracking-wider opacity-80">{tr("Tugas berikutnya ·")} {relativeDay(service.date)}</div>
-          <div className="text-lg font-bold">{formatDateLong(service.date)}</div>
+    <Card className={cn("p-4", highlight && "border-brand/40")}>
+      <div className="flex gap-3">
+        <DateTile date={service.date} className={highlight ? "border-brand/40 bg-brand-soft" : undefined} />
+        <div className="flex-1 min-w-0">
+          <div className={cn("text-[length:calc(11px*var(--fs))] font-semibold", highlight ? "text-brand" : "text-ink-soft")}>
+            {relativeDay(service.date)}
+          </div>
+          <div className="font-semibold leading-snug">{assignment.position}</div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[length:calc(13px*var(--fs))] text-ink-soft">
+            <span className="h-2 w-2 rounded-full shrink-0" style={{ background: ministry.color }} />
+            <span>{ministry.name}</span>
+            <span aria-hidden>·</span>
+            <span>{serviceLine(service)}</span>
+            <ServiceLabel label={service.label} />
+          </div>
+        </div>
+        {!highlight && (
+          <div className="shrink-0 self-start">
+            <StatusBadge status={status} />
+          </div>
+        )}
+      </div>
+
+      {meta.length > 0 && (
+        <div className="mt-2.5 ml-14 grid gap-1 text-[length:calc(12px*var(--fs))] text-ink-soft">
+          {meta.map((m) => (
+            <div key={m.text} className="flex items-center gap-1.5 min-w-0">
+              <span className="shrink-0">{m.icon}</span>
+              <span className="truncate">{m.text}</span>
+            </div>
+          ))}
         </div>
       )}
-      <div className="p-4">
-        {!highlight && (
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-sm font-semibold">{formatDateLong(service.date)}</span>
-            <span className="text-[length:calc(11px*var(--fs))] text-ink-soft">{relativeDay(service.date)}</span>
-          </div>
-        )}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-sm text-ink-soft">{serviceLine(service)}</span>
-          <ServiceLabel label={service.label} />
-        </div>
-        <div className="mt-3 flex items-center gap-2">
-          <Badge color={ministry.color}>{ministry.name}</Badge>
-          <span className="font-semibold flex-1">{assignment.position}</span>
-          {!highlight && <StatusBadge status={status} />}
-        </div>
 
-        <div className="mt-3 grid gap-1.5 text-[length:calc(13px*var(--fs))] text-ink-soft">
-          {service.location && (
-            <div className="flex items-center gap-2">
-              <MapPin size={14} /> {service.location}
-            </div>
-          )}
-          {service.briefingTime && (
-            <div className="flex items-center gap-2">
-              <Clock size={14} /> {tr("Doa / briefing")} <b className="text-ink">{service.briefingTime}</b>
-            </div>
-          )}
-          {rehearsal && (
-            <div className="flex items-center gap-2">
-              <Music2 size={14} /> {tr("Latihan")} <b className="text-ink">{formatDateTimeLocal(rehearsal.at)}</b>
-              {rehearsal.place && <span>@ {rehearsal.place}</span>}
-            </div>
-          )}
+      {/* Attendance */}
+      {!isPast && swapTo && (
+        <div className="mt-3 rounded-xl bg-warning-soft text-warning-ink text-[length:calc(13px*var(--fs))] px-3 py-2 flex items-center gap-2">
+          <Repeat2 size={15} className="shrink-0" />
+          <span className="flex-1">
+            {tr("Menunggu")} <b>{swapTo.name}</b> {tr("menerima permintaan tukar. Kamu masih terjadwal sampai dia menerima.")}
+          </span>
+          <button
+            className="text-[length:calc(12px*var(--fs))] underline shrink-0"
+            disabled={busy}
+            onClick={async () => {
+              if (!(await ask({ title: tr("Batalkan permintaan tukar?"), message: tr("{name} tidak jadi diminta menggantikan.", { name: swapTo.name }), confirmText: tr("Batalkan permintaan") }))) return;
+              setBusy(true);
+              try {
+                await cancelSwap(assignment);
+                toast(tr("Permintaan tukar dibatalkan"));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {tr("Batalkan")}
+          </button>
         </div>
-
-        {/* Attendance */}
-        {!isPast && swapTo && (
-          <div className="mt-4 rounded-xl bg-warning-soft text-warning-ink text-[length:calc(13px*var(--fs))] px-3 py-2 flex items-center gap-2">
-            <Repeat2 size={15} className="shrink-0" />
-            <span className="flex-1">
-              {tr("Menunggu")} <b>{swapTo.name}</b> {tr("menerima permintaan tukar. Kamu masih terjadwal sampai dia menerima.")}
-            </span>
-            <button
-              className="text-[length:calc(12px*var(--fs))] underline shrink-0"
-              disabled={busy}
-              onClick={async () => {
-                if (!(await ask({ title: tr("Batalkan permintaan tukar?"), message: tr("{name} tidak jadi diminta menggantikan.", { name: swapTo.name }), confirmText: tr("Batalkan permintaan") }))) return;
-                setBusy(true);
-                try {
-                  await cancelSwap(assignment);
-                  toast(tr("Permintaan tukar dibatalkan"));
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {tr("Batalkan")}
-            </button>
-          </div>
-        )}
-        {!isPast && !swapTo && (
-          <div className="mt-4">
-            {status === "pending" && (
-              <>
-                <p className="text-[length:calc(13px*var(--fs))] font-medium mb-2">{tr("Bisa hadir?")}</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button variant="success" disabled={busy} onClick={confirm}>
-                    <Check size={16} /> {tr("Hadir")}
-                  </Button>
-                  <Button variant="secondary" disabled={busy} onClick={() => setShowDecline(true)}>
-                    <X size={16} /> {tr("Berhalangan")}
-                  </Button>
-                </div>
-              </>
-            )}
-            {status === "confirmed" && (
-              <div className="flex items-center gap-2 rounded-xl bg-success-soft text-success text-[length:calc(13px*var(--fs))] px-3 py-2">
-                <Check size={15} /> <span className="flex-1">{tr("Kamu sudah konfirmasi hadir")}</span>
-                <button className="text-[length:calc(12px*var(--fs))] underline" onClick={() => setShowDecline(true)}>
-                  {tr("Berhalangan?")}
-                </button>
-              </div>
-            )}
-            {status === "declined" && (
-              <div className="flex items-center gap-2 rounded-xl bg-warning-soft text-warning-ink text-[length:calc(13px*var(--fs))] px-3 py-2">
-                <span className="flex-1">
-                  {tr("Berhalangan — menunggu pengganti")}{assignment.subRequest?.reason && <i> · {assignment.subRequest.reason}</i>}
-                </span>
-                <button className="text-[length:calc(12px*var(--fs))] underline shrink-0" disabled={busy} onClick={confirm}>
-                  {tr("Ternyata bisa")}
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        <Button variant="ghost" size="sm" className="w-full mt-2" onClick={() => setShowTeam(true)}>
-          <Users size={15} /> {tr("Lihat tim")}
-        </Button>
-      </div>
+      )}
+      {!isPast && !swapTo && status === "pending" && (
+        <div className="mt-3 grid grid-cols-[1fr_1fr_auto] gap-2">
+          <Button variant="success" size="sm" className="py-2" disabled={busy} onClick={confirm}>
+            <Check size={15} /> {tr("Hadir")}
+          </Button>
+          <Button variant="secondary" size="sm" className="py-2" disabled={busy} onClick={() => setShowDecline(true)}>
+            <X size={15} /> {tr("Berhalangan")}
+          </Button>
+          <Button variant="ghost" size="sm" className="py-2 px-2.5" onClick={() => setShowTeam(true)} aria-label={tr("Lihat tim")}>
+            <Users size={16} />
+          </Button>
+        </div>
+      )}
+      {(isPast || swapTo || status !== "pending") && (
+        <div className="mt-3 flex items-center gap-2 text-[length:calc(12px*var(--fs))]">
+          {!isPast && !swapTo && status === "confirmed" && (
+            <>
+              <span className="inline-flex items-center gap-1 font-medium text-success animate-[gf-pop_.25s_var(--ease-spring)]">
+                <Check size={14} /> {tr("Sudah konfirmasi")}
+              </span>
+              <button className="text-ink-soft underline" onClick={() => setShowDecline(true)}>
+                {tr("Berhalangan?")}
+              </button>
+            </>
+          )}
+          {!isPast && !swapTo && status === "declined" && (
+            <>
+              <span className="text-warning-ink">
+                {tr("Berhalangan · menunggu pengganti")}
+                {assignment.subRequest?.reason && <i> · {assignment.subRequest.reason}</i>}
+              </span>
+              <button className="text-ink-soft underline shrink-0" disabled={busy} onClick={confirm}>
+                {tr("Ternyata bisa")}
+              </button>
+            </>
+          )}
+          <button className="ml-auto inline-flex items-center gap-1 font-medium text-brand whitespace-nowrap" onClick={() => setShowTeam(true)}>
+            <Users size={14} /> {tr("Lihat tim")}
+          </button>
+        </div>
+      )}
       <TeamModal open={showTeam} onClose={() => setShowTeam(false)} service={service} focusMinistry={ministry.id} />
       <DeclineModal open={showDecline} onClose={() => setShowDecline(false)} duty={duty} />
     </Card>
@@ -292,7 +301,7 @@ function DeclineModal({ open, onClose, duty }: { open: boolean; onClose: () => v
     try {
       await respondAttendance({ a: duty.assignment, me, service: duty.service, status: "declined", reason: reason.trim(), users });
       haptic("warning");
-      toast(tr("Koordinator sudah diberi tahu 🙏"));
+      toast(tr("Koordinator sudah diberi tahu"));
       onClose();
     } finally {
       setBusy(false);
