@@ -57,9 +57,10 @@ On each duty you can respond:
 ### Ketersediaan (Availability)
 Tell your coordinator when you can and can't serve:
 - **Status umum:** switch yourself OFF for a while (for example travel, exams or rest), with an optional reason and a date to turn back ON automatically.
-- **Ketersediaan Jenis Ibadah:** switch off a whole type of service you can't serve at all, for example *Umum Pagi*. It applies to every service of that type, including ones created later.
-- **Ketersediaan Jadwal Ibadah:** mark specific upcoming services you can't attend.
-- **Ketersediaan Peran:** turn off a posisi you don't want to take for now.
+- **Jadwal Ibadah:** each type of service (for example *Umum Pagi* or *Youth*) is a section you can open or close. Its header shows whether you're ON, how many dates are OFF and how many duties you have.
+  - The **switch on the header** turns off the whole type, including services created later.
+  - **Open the section** to see the next 8 weeks and switch off single dates you can't attend.
+- **Peran:** open a komisi and tap a posisi to turn it ON or OFF.
 
 Coordinators and Smart Fill respect these settings.
 

@@ -1,20 +1,23 @@
 "use client";
 
-import { typeSchedule } from "@/lib/serviceTypes";
-import { useMemo, useState } from "react";
-import { CalendarOff, Moon } from "lucide-react";
+import { typeKey, typeSchedule } from "@/lib/serviceTypes";
+import { useMemo, useState, type ReactNode } from "react";
+import { CalendarOff, Check, ChevronDown, MapPin, Moon, X } from "lucide-react";
 import { useApp } from "@/components/providers";
-import { Badge, Card, Empty, Field, Toggle, cn, inputCls, toast } from "@/components/ui";
+import { Card, Empty, Field, Toggle, cn, inputCls, toast } from "@/components/ui";
 import { ServiceLabel } from "@/components/duty";
 import { respondAttendance, updateProfile } from "@/backend/actions";
-import { formatDateLong, formatDateShort, toISODate, todayISO } from "@/lib/dates";
+import { formatDateShort, parseISODate, toISODate, todayISO } from "@/lib/dates";
 import { isAvailableNow, isAvailableOn, isPositionOn, positionKey, rolesFor, isTypeOff } from "@/lib/scheduling";
-import type { Service } from "@/lib/types";
+import type { Service, ServiceType } from "@/lib/types";
 import { ask } from "@/lib/feedback";
-import { tr } from "@/lib/i18n";
+import { locale, tr } from "@/lib/i18n";
 
 const SEASONS = ["Ujian Kampus", "Cuti", "Di Luar Kota", "Sakit / Pemulihan", "Fokus Keluarga", "Istirahat Pelayanan"];
 const WEEKS_AHEAD = 8;
+
+/** One collapsible group on the page: a service type (with its switch) or a set of untyped services with the same name. */
+type Group = { key: string; type: ServiceType | null; title: string; subtitle: string; services: Service[] };
 
 export default function AvailabilityPage() {
   const { me, services, ministries, assignments, users, serviceTypes } = useApp();
@@ -26,8 +29,27 @@ export default function AvailabilityPage() {
     const until = new Date();
     until.setDate(until.getDate() + WEEKS_AHEAD * 7);
     const limit = toISODate(until);
-    return services.filter((s) => s.date >= today && s.date <= limit && s.ministries.some((m) => me.ministries.includes(m)));
+    return services
+      .filter((s) => s.date >= today && s.date <= limit && s.ministries.some((m) => me.ministries.includes(m)))
+      .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   }, [me, services, today]);
+
+  const groups = useMemo<Group[]>(() => {
+    if (!me) return [];
+    const typed = serviceTypes
+      .filter((t) => t.ministries.some((m) => me.ministries.includes(m)) || upcoming.some((s) => s.typeId === t.id))
+      .map<Group>((t) => ({ key: t.id, type: t, title: t.name, subtitle: typeSchedule(t), services: upcoming.filter((s) => s.typeId === t.id) }));
+    const others = new Map<string, Group>();
+    for (const s of upcoming) {
+      if (s.typeId && serviceTypes.some((t) => t.id === s.typeId)) continue;
+      const k = typeKey(s.title, s.session);
+      const g = others.get(k) ?? { key: `x:${k}`, type: null, title: [s.title, s.session].filter(Boolean).join(" · "), subtitle: "", services: [] };
+      g.services.push(s);
+      others.set(k, g);
+    }
+    for (const g of others.values()) g.subtitle = tr("{n} ibadah dalam {w} minggu ke depan", { n: g.services.length, w: WEEKS_AHEAD });
+    return [...typed, ...others.values()];
+  }, [me, serviceTypes, upcoming]);
 
   if (!me) return null;
 
@@ -41,10 +63,12 @@ export default function AvailabilityPage() {
 
   const offServices = me.unavailableServices ?? [];
   const offTypes = me.unavailableTypes ?? [];
-  // types I can serve in: one of my komisi serves there (by default, or in an upcoming service of that type)
-  const myTypes = serviceTypes.filter(
-    (t) => t.ministries.some((m) => me.ministries.includes(m)) || upcoming.some((s) => s.typeId === t.id),
-  );
+  const disabled = me.disabledPositions ?? [];
+  const generalOn = isAvailableNow(me);
+  const roles = rolesFor(me, ministries);
+
+  const myDutiesIn = (s: Service) => assignments.filter((a) => a.serviceId === s.id && a.userId === me.id);
+  const serviceOn = (s: Service) => isAvailableOn(me, s.date) && !isTypeOff(me, s) && !offServices.includes(s.id);
 
   const toggleType = async (typeId: string, on: boolean) => {
     // upcoming duties in services of this type
@@ -76,11 +100,6 @@ export default function AvailabilityPage() {
       setBusyId(null);
     }
   };
-  const disabled = me.disabledPositions ?? [];
-  const generalOn = isAvailableNow(me);
-  const roles = rolesFor(me, ministries);
-
-  const myDutiesIn = (s: Service) => assignments.filter((a) => a.serviceId === s.id && a.userId === me.id);
 
   const toggleService = async (s: Service, on: boolean) => {
     const duties = myDutiesIn(s);
@@ -117,22 +136,30 @@ export default function AvailabilityPage() {
     else await updateProfile(me.id, { available: false, unavailableReason: me.unavailableReason || tr(SEASONS[0]) });
   };
 
+  const offDates = upcoming.filter((s) => !serviceOn(s)).length;
+  const offRoles = roles.reduce((n, r) => n + r.positions.filter((p) => !isPositionOn(me, r.ministry.id, p)).length, 0);
+
   return (
     <div>
       <h1 className="text-xl font-bold">{tr("Availability (Ketersediaan)")}</h1>
-      <p className="text-sm text-ink-soft mt-0.5 mb-5">{tr("Toggle ON / OFF jadwal ibadah dan peran pelayanan yang bisa kamu layani.")}</p>
+      <p className="text-sm text-ink-soft mt-0.5 mb-5">{tr("Atur kapan dan sebagai apa kamu bisa melayani. Koordinator dan Smart Fill mengikuti pengaturan ini.")}</p>
 
       {/* General / season status */}
       <Card className={cn("p-4", !generalOn && "border-warning/40 bg-warning-soft/40")}>
-        <Row
-          title={tr("Status umum")}
-          subtitle={generalOn ? tr("Siap dijadwalkan di semua ibadah") : tr("Sedang rehat · {p}{p2}", { p: me.unavailableReason || tr("tidak tersedia"), p2: me.unavailableUntil ? ` s/d ${formatDateShort(me.unavailableUntil)}` : "" })}
-          on={generalOn}
-          onLabel={tr("ON (Siap)")}
-          offLabel={tr("OFF (Rehat)")}
-          onChange={setGeneral}
-          icon={!generalOn ? <Moon size={16} className="text-warning-ink" /> : undefined}
-        />
+        <div className="flex items-center gap-3">
+          <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full", generalOn ? "bg-success-soft text-success" : "bg-warning-soft text-warning-ink")}>
+            {generalOn ? <Check size={18} /> : <Moon size={18} />}
+          </span>
+          <div className="flex-1 min-w-0">
+            <div className="text-sm font-semibold">{tr("Status umum")}</div>
+            <div className="text-[length:calc(12px*var(--fs))] text-ink-soft">
+              {generalOn
+                ? tr("Siap dijadwalkan di semua ibadah")
+                : tr("Sedang rehat · {p}{p2}", { p: me.unavailableReason || tr("tidak tersedia"), p2: me.unavailableUntil ? ` s/d ${formatDateShort(me.unavailableUntil)}` : "" })}
+            </div>
+          </div>
+          <Toggle checked={generalOn} onChange={setGeneral} label={tr("Status umum")} />
+        </div>
         {!generalOn && (
           <div className="mt-4 pt-4 border-t border-line">
             <p className="text-xs font-medium text-ink-soft mb-2">{tr("Musim hidup")}</p>
@@ -154,137 +181,239 @@ export default function AvailabilityPage() {
         )}
       </Card>
 
-      {/* Per jenis ibadah (every service of that type) */}
-      {myTypes.length > 0 && (
-        <>
-          <h2 className="font-semibold mt-7">{tr("Ketersediaan Jenis Ibadah")}</h2>
-          <p className="text-[length:calc(13px*var(--fs))] text-ink-soft mb-3">{tr("Matikan (OFF) jenis ibadah yang tidak bisa kamu layani sama sekali, mis. Umum Pagi. Berlaku untuk semua jadwalnya, termasuk jadwal yang dibuat nanti.")}</p>
-          <Card className="divide-y divide-line">
-            {myTypes.map((t) => (
-              <div key={t.id} className="px-4 py-3.5">
-                <Row
-                  title={t.name}
-                  subtitle={typeSchedule(t)}
-                  on={!offTypes.includes(t.id)}
-                  onLabel={tr("ON (Bisa Melayani)")}
-                  offLabel={tr("OFF (Setiap minggu)")}
-                  disabled={busyId === t.id}
-                  onChange={(v) => toggleType(t.id, v)}
-                />
-              </div>
-            ))}
-          </Card>
-        </>
-      )}
-
-      {/* Per service */}
-      <h2 className="font-semibold mt-7">{tr("Ketersediaan Jadwal Ibadah")}</h2>
-      <p className="text-[length:calc(13px*var(--fs))] text-ink-soft mb-3">{tr("Matikan (OFF) jika kamu berhalangan hadir pada ibadah tertentu.")}</p>
-      {upcoming.length === 0 ? (
+      {/* Services, grouped per jenis ibadah */}
+      <div className="mt-7 mb-3 flex items-end justify-between gap-3">
+        <div>
+          <h2 className="font-semibold">{tr("Jadwal Ibadah")}</h2>
+          <p className="text-[length:calc(13px*var(--fs))] text-ink-soft">{tr("Ketuk ibadah untuk melihat tanggalnya. Switch di kanan mematikan semua jadwalnya, termasuk yang dibuat nanti.")}</p>
+        </div>
+        {offDates > 0 && <Chip tone="danger">{tr("{n} OFF", { n: offDates })}</Chip>}
+      </div>
+      {groups.length === 0 ? (
         <Card>
           <Empty icon={<CalendarOff size={20} />} title={tr("Belum ada ibadah mendatang")} />
         </Card>
       ) : (
-        <Card className="divide-y divide-line">
-          {upcoming.map((s) => {
-            const seasonOff = !isAvailableOn(me, s.date);
-            const typeOff = isTypeOff(me, s);
-            const duties = myDutiesIn(s);
+        <div className="space-y-3">
+          {groups.map((g) => {
+            const typeOff = !!g.type && offTypes.includes(g.type.id);
+            const off = g.services.filter((s) => !serviceOn(s)).length;
+            const duties = g.services.reduce((n, s) => n + myDutiesIn(s).length, 0);
+            const chip = typeOff ? (
+              <Chip tone="danger">{tr("OFF setiap minggu")}</Chip>
+            ) : off > 0 ? (
+              <Chip tone="warning">{tr("{n} dari {total} OFF", { n: off, total: g.services.length })}</Chip>
+            ) : (
+              <Chip tone="success">{g.services.length ? tr("Semua ON") : "ON"}</Chip>
+            );
             return (
-              <div key={s.id} className="px-4 py-3.5">
-                <Row
-                  title={
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      {[s.title, s.session].filter(Boolean).join(" · ")} <ServiceLabel label={s.label} />
-                    </span>
-                  }
-                  subtitle={tr("{p} • Pkl {time}{p2}", { p: formatDateLong(s.date), time: s.time, p2: s.location ? ` • ${s.location}` : "" })}
-                  on={!seasonOff && !typeOff && !offServices.includes(s.id)}
-                  onLabel={tr("ON (Bisa Melayani)")}
-                  offLabel={seasonOff ? tr("OFF (Status umum)") : typeOff ? tr("OFF (Jenis ibadah)") : tr("OFF (Berhalangan)")}
-                  disabled={seasonOff || typeOff || busyId === s.id}
-                  onChange={(v) => toggleService(s, v)}
-                />
-                {duties.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {duties.map((d) => (
-                      <Badge key={d.id} className="bg-brand-soft text-brand">
-                        {tr("Bertugas:")} {d.position}
-                      </Badge>
-                    ))}
-                  </div>
+              <Collapsible
+                key={g.key}
+                className={cn(typeOff && "border-danger/30")}
+                header={
+                  <>
+                    <div className={cn("font-semibold", typeOff && "text-ink-soft")}>{g.title}</div>
+                    {g.subtitle && <div className="text-[length:calc(12px*var(--fs))] text-ink-soft">{g.subtitle}</div>}
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      {chip}
+                      {duties > 0 && <Chip tone="brand">{tr("{n} tugas", { n: duties })}</Chip>}
+                    </div>
+                  </>
+                }
+                action={
+                  g.type && (
+                    <div className={cn("flex flex-col items-center gap-0.5", busyId === g.type.id && "opacity-50 pointer-events-none")}>
+                      <Toggle checked={!typeOff} onChange={(v) => toggleType(g.type!.id, v)} label={g.title} />
+                      <span className="text-[length:calc(10px*var(--fs))] text-ink-soft">{tr("Semua")}</span>
+                    </div>
+                  )
+                }
+              >
+                {typeOff && (
+                  <p className="px-4 py-2.5 text-[length:calc(12px*var(--fs))] bg-danger-soft/60 text-danger-ink">
+                    {tr("Kamu OFF untuk semua jadwal {p}. Nyalakan switch di atas untuk mengatur per tanggal.", { p: g.title })}
+                  </p>
                 )}
-              </div>
+                {g.services.length === 0 ? (
+                  <p className="px-4 py-3 text-[length:calc(13px*var(--fs))] text-ink-soft">{tr("Belum ada jadwal dalam {w} minggu ke depan.", { w: WEEKS_AHEAD })}</p>
+                ) : (
+                  <ul className="divide-y divide-line">
+                    {g.services.map((s) => (
+                      <DateRow
+                        key={s.id}
+                        service={s}
+                        duties={myDutiesIn(s).map((d) => d.position)}
+                        on={serviceOn(s)}
+                        lockedReason={!isAvailableOn(me, s.date) ? tr("OFF (Status umum)") : isTypeOff(me, s) ? tr("OFF (Jenis ibadah)") : null}
+                        busy={busyId === s.id}
+                        showTitle={!!g.type && (s.title !== g.type.title || (s.session ?? "") !== (g.type.session ?? ""))}
+                        onChange={(v) => toggleService(s, v)}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </Collapsible>
             );
           })}
-        </Card>
+        </div>
       )}
 
       {/* Per role */}
-      <h2 className="font-semibold mt-7">{tr("Ketersediaan Peran (Role)")}</h2>
-      <p className="text-[length:calc(13px*var(--fs))] text-ink-soft mb-3">{tr("Toggle ON / OFF peran pelayanan yang siap kamu jalankan.")}</p>
+      <div className="mt-7 mb-3 flex items-end justify-between gap-3">
+        <div>
+          <h2 className="font-semibold">{tr("Peran")}</h2>
+          <p className="text-[length:calc(13px*var(--fs))] text-ink-soft">{tr("Ketuk peran untuk ON / OFF. Peran yang OFF tidak akan diberikan kepadamu.")}</p>
+        </div>
+        {offRoles > 0 && <Chip tone="danger">{tr("{n} OFF", { n: offRoles })}</Chip>}
+      </div>
       <div className="space-y-3">
-        {roles.map(({ ministry, positions }) => (
-          <Card key={ministry.id} className="overflow-hidden">
-            <div className="px-4 py-2 text-xs font-semibold flex items-center gap-2 border-b border-line bg-surface/60">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: ministry.color }} />
-              {ministry.name}
-            </div>
-            <div className="divide-y divide-line">
-              {positions.map((p) => {
-                const key = positionKey(ministry.id, p);
-                return (
-                  <div key={key} className="px-4 py-3.5">
-                    <Row
-                      title={p}
-                      subtitle={tr("Ketersediaan melayani untuk peran ini")}
-                      on={isPositionOn(me, ministry.id, p)}
-                      onLabel={tr("ON (Siap)")}
-                      offLabel={tr("OFF (Tidak siap)")}
-                      onChange={(v) => toggleRole(key, v)}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-        ))}
+        {roles.map(({ ministry, positions }) => {
+          const onCount = positions.filter((p) => isPositionOn(me, ministry.id, p)).length;
+          return (
+            <Collapsible
+              key={ministry.id}
+              defaultOpen={roles.length === 1}
+              header={
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: ministry.color }} />
+                  <span className="font-semibold">{ministry.name}</span>
+                  <Chip tone={onCount === positions.length ? "success" : onCount === 0 ? "danger" : "warning"}>
+                    {tr("{n}/{total} siap", { n: onCount, total: positions.length })}
+                  </Chip>
+                </div>
+              }
+            >
+              <div className="flex flex-wrap gap-2 p-4">
+                {positions.map((p) => {
+                  const on = isPositionOn(me, ministry.id, p);
+                  return (
+                    <button
+                      key={p}
+                      type="button"
+                      role="switch"
+                      aria-checked={on}
+                      onClick={() => toggleRole(positionKey(ministry.id, p), !on)}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[length:calc(13px*var(--fs))] font-medium transition active:scale-95",
+                        on ? "border-success/40 bg-success-soft text-success" : "border-line bg-surface text-ink-soft line-through",
+                      )}
+                    >
+                      {on ? <Check size={14} /> : <X size={14} />}
+                      {p}
+                    </button>
+                  );
+                })}
+              </div>
+            </Collapsible>
+          );
+        })}
       </div>
       <p className="text-[length:calc(12px*var(--fs))] text-ink-soft mt-3">{tr("Tugas yang sudah dijadwalkan tetap berlaku. Jika berhalangan, gunakan tombol “Berhalangan” di tugas tersebut.")}</p>
     </div>
   );
 }
 
-function Row({
-  title,
-  subtitle,
-  on,
-  onLabel,
-  offLabel,
-  onChange,
-  disabled,
-  icon,
+function Chip({ tone, children }: { tone: "success" | "warning" | "danger" | "brand"; children: ReactNode }) {
+  const cls = {
+    success: "bg-success-soft text-success",
+    warning: "bg-warning-soft text-warning-ink",
+    danger: "bg-danger-soft text-danger-ink",
+    brand: "bg-brand-soft text-brand",
+  }[tone];
+  return <span className={cn("rounded-full px-2 py-0.5 text-[length:calc(11px*var(--fs))] font-semibold whitespace-nowrap", cls)}>{children}</span>;
+}
+
+/** A card whose body opens/closes; `action` (e.g. a switch) sits beside the header button, not inside it. */
+function Collapsible({
+  header,
+  action,
+  children,
+  defaultOpen = false,
+  className,
 }: {
-  title: React.ReactNode;
-  subtitle: string;
-  on: boolean;
-  onLabel: string;
-  offLabel: string;
-  onChange: (v: boolean) => void;
-  disabled?: boolean;
-  icon?: React.ReactNode;
+  header: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+  defaultOpen?: boolean;
+  className?: string;
 }) {
+  const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="flex items-center gap-3">
-      {icon}
+    <Card className={cn("overflow-hidden", className)}>
+      <div className="flex items-center">
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex-1 min-w-0 flex items-center gap-3 p-4 text-left hover:bg-surface/60 transition">
+          <ChevronDown size={18} className={cn("shrink-0 text-ink-soft transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")} />
+          <div className="flex-1 min-w-0">{header}</div>
+        </button>
+        {action && <div className="pr-4 pl-1">{action}</div>}
+      </div>
+      <div
+        className={cn("grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none", open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}
+        aria-hidden={!open}
+        inert={!open}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className="border-t border-line">{children}</div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/** One date of a service: date tile, time/place, my duty, and its own switch. */
+function DateRow({
+  service: s,
+  duties,
+  on,
+  lockedReason,
+  busy,
+  showTitle,
+  onChange,
+}: {
+  service: Service;
+  duties: string[];
+  on: boolean;
+  lockedReason: string | null;
+  busy: boolean;
+  showTitle: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  const d = parseISODate(s.date);
+  return (
+    <li className={cn("flex items-center gap-3 px-4 py-3", !on && "bg-surface/50")}>
+      <div className={cn("w-12 shrink-0 rounded-xl border py-1 text-center leading-tight", on ? "border-line" : "border-danger/30 text-ink-soft")}>
+        <div className="text-[length:calc(10px*var(--fs))] uppercase text-ink-soft">{d.toLocaleDateString(locale(), { weekday: "short" })}</div>
+        <div className="text-lg font-bold">{d.getDate()}</div>
+        <div className="text-[length:calc(10px*var(--fs))] uppercase text-ink-soft">{d.toLocaleDateString(locale(), { month: "short" })}</div>
+      </div>
       <div className="flex-1 min-w-0">
-        <div className="text-sm font-semibold">{title}</div>
-        <div className="text-[length:calc(12px*var(--fs))] text-ink-soft">{subtitle}</div>
-        <div className={cn("text-[length:calc(11px*var(--fs))] font-semibold mt-1", on ? "text-success" : "text-danger-ink")}>{on ? onLabel : offLabel}</div>
+        {(showTitle || s.label) && (
+          <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
+            {showTitle && [s.title, s.session].filter(Boolean).join(" · ")} <ServiceLabel label={s.label} />
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-x-2 text-[length:calc(12px*var(--fs))] text-ink-soft">
+          <span>{s.time}</span>
+          {s.location && (
+            <span className="inline-flex items-center gap-0.5">
+              <MapPin size={11} /> {s.location}
+            </span>
+          )}
+        </div>
+        <div className="mt-1 flex flex-wrap items-center gap-1">
+          <span className={cn("text-[length:calc(11px*var(--fs))] font-semibold", on ? "text-success" : "text-danger-ink")}>
+            {on ? tr("ON (Bisa Melayani)") : (lockedReason ?? tr("OFF (Berhalangan)"))}
+          </span>
+          {duties.map((p) => (
+            <Chip key={p} tone="brand">
+              {tr("Bertugas:")} {p}
+            </Chip>
+          ))}
+        </div>
       </div>
-      <div className={cn(disabled && "opacity-50 pointer-events-none")}>
-        <Toggle checked={on} onChange={onChange} label={typeof title === "string" ? title : tr("Ketersediaan")} />
+      <div className={cn((lockedReason || busy) && "opacity-50 pointer-events-none")}>
+        <Toggle checked={on} onChange={onChange} label={formatDateShort(s.date)} />
       </div>
-    </div>
+    </li>
   );
 }
