@@ -7,6 +7,7 @@
  *   and sets which posisi each member fills in it (`positionsByMinistry[komisi]`).
  * Name, colour and deleting a komisi stay with the church Admin.
  */
+import { CoordHeader } from "@/features/schedule/CoordHeader";
 import { useState } from "react";
 import { Check, ChevronDown, ChevronRight, Pencil, Plus, Tags, UserMinus, Users } from "lucide-react";
 import { SearchField, matchesName } from "@/components/SearchField";
@@ -42,8 +43,7 @@ export default function RolesPage() {
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-1">{tr("Peran")}</h1>
-      <p className="text-[length:calc(14px*var(--fs))] text-ink-soft mb-4">{tr("Atur posisi dan anggota di komisi yang kamu koordinasi.")}</p>
+      <CoordHeader tab="peran" />
 
       <div className="space-y-3">
         {mine.map((m) => {

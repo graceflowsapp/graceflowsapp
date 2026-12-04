@@ -1,6 +1,7 @@
 "use client";
 
 /** View of Atur Jadwal (state & logic: useScheduleBoard). */
+import { CoordHeader } from "./CoordHeader";
 import { GroupsModal } from "@/components/groups";
 import { LegendDot, MonthCalendar } from "@/components/MonthCalendar";
 import { Button, Card, Empty, SectionTitle, cn } from "@/components/ui";
@@ -31,7 +32,7 @@ export function ScheduleBoard() {
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-3">{tr("Atur Jadwal")}</h1>
+      <CoordHeader tab="jadwal" />
 
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 mb-3">
         <KomisiPicker options={pickerOptions} value={ministryId} onChange={setMinistryId} />

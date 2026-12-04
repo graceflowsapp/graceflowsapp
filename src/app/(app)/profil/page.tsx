@@ -1,5 +1,6 @@
 "use client";
 
+import { ChurchSwitcher } from "@/components/AppShell";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, Camera, ChevronRight, Download, KeyRound, LogOut, Palette, Pencil } from "lucide-react";
@@ -222,6 +223,11 @@ export default function ProfilePage() {
       )}
 
       <InstallCard />
+
+      {/* church switching lives here on phones (the desktop sidebar has it too) */}
+      <div className="mt-6 -mx-3 md:hidden">
+        <ChurchSwitcher />
+      </div>
 
       <Button variant="danger" className="w-full mt-6" onClick={() => confirmLogout(logout)}>
         <LogOut size={16} /> {demo ? tr("Ganti peran (demo)") : tr("Keluar")}
