@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, HelpCircle, Sparkles, Loader2, MessageCircleQuestion, RotateCcw, Send, X } from "lucide-react";
+import { ArrowRight, Sparkles, Loader2, MessageCircleQuestion, RotateCcw, Send, X } from "lucide-react";
 import { useApp } from "./providers";
 import { cn } from "./ui";
 import faqData from "@/data/faq.json";
@@ -217,27 +217,29 @@ export function HelpChatbot() {
 
   if (!me) return null;
 
-  const chip = "rounded-full border border-brand/40 bg-card text-brand px-3 py-1.5 text-[length:calc(13.5px*var(--fs))] sm:px-3.5 sm:py-2 sm:text-[length:calc(15px*var(--fs))] font-medium text-left hover:bg-brand-soft active:scale-[.98] transition";
+  const chip =
+    "w-full flex items-center justify-between gap-3 border-b border-line py-2.5 text-left text-[length:calc(14.5px*var(--fs))] sm:text-[length:calc(15px*var(--fs))] text-ink hover:text-brand transition-colors after:content-['→'] after:text-ink-soft after:shrink-0";
+  const pill = "rounded-full border border-line px-3 py-1 text-[length:calc(13px*var(--fs))] sm:text-[length:calc(14px*var(--fs))] text-ink-soft hover:border-brand hover:text-brand transition-colors";
 
   const renderBot = (m: Extract<Msg, { from: "bot" }>) => {
     if (m.kind === "welcome") {
       return (
         <>
           <p>
-            {tr("Halo,")} {me.name.split(" ")[0]}{tr("! 👋 Saya asisten bantuan GraceFlow. Mau tanya cara memakai aplikasi ini? Ketik pertanyaanmu, atau pilih di bawah:")}
+            {tr("Halo,")} {me.name.split(" ")[0]}{tr("! Saya asisten bantuan GraceFlow. Mau tanya cara memakai aplikasi ini? Ketik pertanyaanmu, atau pilih di bawah:")}
           </p>
-          <p className="mt-2.5 text-[length:calc(12px*var(--fs))] sm:mt-3 sm:text-[length:calc(13px*var(--fs))] font-semibold text-ink-soft">{tr("Pertanyaan populer")}</p>
-          <div className="mt-1.5 flex flex-col gap-2">
+          <p className="mt-2.5 text-[length:calc(12px*var(--fs))] sm:mt-3 sm:text-[length:calc(13px*var(--fs))] font-semibold uppercase tracking-[0.08em] text-ink-soft">{tr("Pertanyaan populer")}</p>
+          <div className="mt-1 flex flex-col border-t border-line">
             {popular.map((id) => (
               <button key={id} className={chip} onClick={() => pick(id)}>
                 {byId.get(id)!.pertanyaan}
               </button>
             ))}
           </div>
-          <p className="mt-2.5 text-[length:calc(12px*var(--fs))] sm:mt-3 sm:text-[length:calc(13px*var(--fs))] font-semibold text-ink-soft">{tr("Atau pilih topik")}</p>
+          <p className="mt-2.5 text-[length:calc(12px*var(--fs))] sm:mt-3 sm:text-[length:calc(13px*var(--fs))] font-semibold uppercase tracking-[0.08em] text-ink-soft">{tr("Atau pilih topik")}</p>
           <div className="mt-1.5 flex flex-wrap gap-2">
             {categories.map((k) => (
-              <button key={k} className={cn(chip, "py-1 text-[length:calc(13px*var(--fs))] sm:py-1.5 sm:text-[length:calc(14px*var(--fs))]")} onClick={() => pickCategory(k)}>
+              <button key={k} className={pill} onClick={() => pickCategory(k)}>
                 {k}
               </button>
             ))}
@@ -249,7 +251,7 @@ export function HelpChatbot() {
       return (
         <>
           <p>{tr("Ini pertanyaan tentang “")}{m.kategori}{tr("”. Pilih salah satu:")}</p>
-          <div className="mt-2 flex flex-col gap-2">
+          <div className="mt-2 flex flex-col border-t border-line">
             {items
               .filter((f) => f.kategori === m.kategori)
               .map((f) => (
@@ -264,8 +266,8 @@ export function HelpChatbot() {
     if (m.kind === "clarify") {
       return (
         <>
-          <p>{tr("Maksudnya yang ini? 🤔")}</p>
-          <div className="mt-2 flex flex-col gap-2">
+          <p>{tr("Maksudnya yang ini?")}</p>
+          <div className="mt-2 flex flex-col border-t border-line">
             {m.options
               .filter((id) => byId.has(id))
               .map((id) => (
@@ -290,13 +292,13 @@ export function HelpChatbot() {
     if (m.kind === "unknown") {
       return (
         <>
-          <p>{tr("Maaf, saya belum paham 🙏")}</p>
+          <p>{tr("Maaf, saya belum paham.")}</p>
           {sem.state === "idle" && (
-            <div className="mt-2 rounded-xl border border-brand/30 bg-brand-soft p-3">
+            <div className="mt-2 border-l-2 border-brand pl-3">
               <p className="text-[length:calc(13px*var(--fs))] sm:text-[length:calc(14px*var(--fs))]">{tr("Mau saya pakai pemahaman bahasa yang lebih pintar? Saya jadi lebih mengerti pertanyaan dengan kata-kata sendiri.")}</p>
               <button
                 onClick={() => enableSmart(m.q)}
-                className="mt-2 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white px-4 py-2 text-[length:calc(14px*var(--fs))] sm:py-2.5 sm:text-[length:calc(15px*var(--fs))] font-semibold hover:bg-brand-dark active:scale-[.98] transition"
+                className="mt-2 w-full inline-flex items-center justify-center gap-2 rounded-lg bg-brand text-white px-4 py-2 text-[length:calc(14px*var(--fs))] sm:py-2.5 sm:text-[length:calc(15px*var(--fs))] font-semibold hover:bg-brand-dark active:scale-[.98] transition"
               >
                 <Sparkles size={17} /> {tr("Aktifkan")}
               </button>
@@ -305,7 +307,7 @@ export function HelpChatbot() {
           )}
           {sem.state === "loading" && <p className="mt-2 text-[length:calc(13px*var(--fs))] sm:text-[length:calc(14px*var(--fs))] text-ink-soft">{tr("Sedang menyiapkan pemahaman bahasa… lihat progres di atas.")}</p>}
           <p className="mt-1">{tr("Coba tanyakan dengan kata lain yang lebih singkat, misalnya “cara konfirmasi hadir”. Kalau masih bingung, silakan hubungi sekretariat atau admin gereja.")}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-2 flex flex-col border-t border-line">
             {popular.slice(0, 3).map((id) => (
               <button key={id} className={chip} onClick={() => pick(id)}>
                 {byId.get(id)!.pertanyaan}
@@ -325,10 +327,10 @@ export function HelpChatbot() {
           <ol className="mt-2 space-y-2">
             {f.langkah.map((s, i) => (
               <li key={i} className="flex gap-2 sm:gap-2.5">
-                <span className="grid place-items-center h-6 w-6 text-[length:calc(12.5px*var(--fs))] sm:h-7 sm:w-7 sm:text-[length:calc(14px*var(--fs))] shrink-0 rounded-full bg-brand text-white font-bold" aria-hidden>
+                <span className="w-5 shrink-0 font-display text-[length:calc(20px*var(--fs))] leading-6 text-brand" aria-hidden>
                   {i + 1}
                 </span>
-                <span className="sm:pt-0.5">{s}</span>
+                <span>{s}</span>
               </li>
             ))}
           </ol>
@@ -336,15 +338,15 @@ export function HelpChatbot() {
         {f.link && (
           <button
             onClick={() => go(f.link!)}
-            className="mt-3 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white px-4 py-2.5 text-[length:calc(14.5px*var(--fs))] sm:py-3 sm:text-[length:max(16px,calc(16px*var(--fs)))] font-semibold hover:bg-brand-dark active:scale-[.98] transition"
+            className="mt-3 w-full inline-flex items-center justify-center gap-2 rounded-lg bg-brand text-white px-4 py-2.5 text-[length:calc(14.5px*var(--fs))] sm:py-3 sm:text-[length:max(16px,calc(16px*var(--fs)))] font-semibold hover:bg-brand-dark active:scale-[.98] transition"
           >
             {tr("Bawa saya ke sana")} <ArrowRight size={18} className="size-4 sm:size-[18px]" />
           </button>
         )}
         {more.length > 0 && (
           <>
-            <p className="mt-2.5 text-[length:calc(12px*var(--fs))] sm:mt-3 sm:text-[length:calc(13px*var(--fs))] font-semibold text-ink-soft">{tr("Pertanyaan terkait")}</p>
-            <div className="mt-1.5 flex flex-col gap-2">
+            <p className="mt-2.5 text-[length:calc(12px*var(--fs))] sm:mt-3 sm:text-[length:calc(13px*var(--fs))] font-semibold uppercase tracking-[0.08em] text-ink-soft">{tr("Pertanyaan terkait")}</p>
+            <div className="mt-1 flex flex-col border-t border-line">
               {more.map((r) => (
                 <button key={r.id} className={chip} onClick={() => pick(r.id)}>
                   {r.pertanyaan}
@@ -382,29 +384,28 @@ export function HelpChatbot() {
           aria-modal="true"
           aria-label={tr("Bantuan GraceFlow")}
           className={cn(
-            "fixed z-50 flex flex-col bg-surface text-ink shadow-2xl animate-[gf-up_.2s_ease-out]",
+            "fixed z-50 flex flex-col bg-surface text-ink shadow-[0_12px_40px_rgba(0,0,0,.12)] animate-[gf-up_.2s_ease-out]",
             // phone: floating panel above the bottom edge (not full screen); desktop: panel bottom-right
-            "inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] h-[min(560px,calc(100dvh-5rem))] rounded-3xl border border-line overflow-hidden",
-            "sm:inset-auto sm:right-6 sm:bottom-6 sm:w-[400px] sm:h-[min(680px,calc(100dvh-3rem))] sm:rounded-3xl sm:border sm:border-line sm:p-0 sm:overflow-hidden",
+            "inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] h-[min(600px,calc(100dvh-5rem))] rounded-2xl border border-line overflow-hidden",
+            "sm:inset-auto sm:right-6 sm:bottom-6 sm:w-[420px] sm:h-[min(700px,calc(100dvh-3rem))] sm:rounded-2xl sm:border sm:border-line sm:p-0 sm:overflow-hidden",
           )}
         >
           {/* header */}
-          <div className="flex items-center gap-2.5 px-3.5 h-14 sm:gap-3 sm:px-4 sm:h-16 bg-brand text-white shrink-0">
-            <HelpCircle size={26} className="size-[22px] sm:size-[26px]" aria-hidden />
+          <div className="flex items-end gap-2 px-5 pt-4 pb-3 border-b border-line shrink-0">
             <div className="flex-1 min-w-0">
-              <h2 className="font-bold text-[length:calc(15.5px*var(--fs))] sm:text-[length:calc(17px*var(--fs))] leading-tight">{tr("Bantuan")}</h2>
-              <p className="text-[length:calc(12px*var(--fs))] sm:text-[length:calc(13px*var(--fs))] opacity-90 truncate">{tr("Tanya cara memakai GraceFlow")}</p>
+              <h2 className="font-display text-[length:calc(28px*var(--fs))] leading-none">{tr("Bantuan")}</h2>
+              <p className="mt-1 text-[length:calc(13px*var(--fs))] text-ink-soft truncate">{tr("Tanya cara memakai GraceFlow")}</p>
             </div>
-            <button onClick={reset} className="p-2 rounded-xl hover:bg-white/15" aria-label={tr("Mulai percakapan baru")}>
-              <RotateCcw size={20} />
+            <button onClick={reset} className="p-2 rounded-lg text-ink-soft hover:text-ink" aria-label={tr("Mulai percakapan baru")}>
+              <RotateCcw size={18} strokeWidth={1.6} />
             </button>
-            <button onClick={close} className="p-2 -mr-1 rounded-xl hover:bg-white/15" aria-label={tr("Tutup bantuan")}>
-              <X size={24} className="size-[22px] sm:size-6" />
+            <button onClick={close} className="p-2 -mr-2 rounded-lg text-ink-soft hover:text-ink" aria-label={tr("Tutup bantuan")}>
+              <X size={20} strokeWidth={1.6} />
             </button>
           </div>
 
           {sem.state === "loading" && (
-            <div className="flex items-center gap-2 px-3.5 py-1.5 text-[length:calc(12px*var(--fs))] sm:px-4 sm:py-2 sm:text-[length:calc(13px*var(--fs))] bg-brand-soft text-brand shrink-0" role="status">
+            <div className="flex items-center gap-2 px-5 py-2 text-[length:calc(12px*var(--fs))] sm:text-[length:calc(13px*var(--fs))] border-b border-line text-brand shrink-0" role="status">
               <Loader2 size={15} className="animate-spin shrink-0" />
               <span className="flex-1">
                 {sem.stage === "download" ? tr("Menyiapkan pemahaman bahasa (sekali saja)") : tr("Mempelajari daftar pertanyaan")}… {sem.pct}%
@@ -413,24 +414,24 @@ export function HelpChatbot() {
           )}
 
           {/* messages */}
-          <div ref={listRef} className="flex-1 overflow-y-auto px-2.5 py-3 space-y-2.5 text-[length:calc(14.5px*var(--fs))] leading-relaxed sm:px-3 sm:py-4 sm:space-y-3 sm:text-[length:max(16px,calc(16px*var(--fs)))]" aria-live="polite">
+          <div ref={listRef} className="flex-1 overflow-y-auto px-5 py-4 space-y-5 text-[length:calc(15px*var(--fs))] leading-relaxed sm:text-[length:max(15.5px,calc(15.5px*var(--fs)))]" aria-live="polite">
             {msgs.map((m) =>
               m.from === "user" ? (
                 <div key={m.id} className="flex justify-end">
-                  <div className="max-w-[85%] rounded-2xl rounded-br-md bg-brand text-white px-3.5 py-2 sm:px-4 sm:py-2.5 break-words">{m.text}</div>
+                  <div className="max-w-[85%] rounded-xl rounded-br-sm bg-brand-soft text-ink px-3.5 py-2 break-words">{m.text}</div>
                 </div>
               ) : (
                 <div key={m.id} className="flex">
-                  <div className="max-w-[92%] rounded-2xl rounded-bl-md bg-card border border-line px-3.5 py-2.5 sm:px-4 sm:py-3 break-words">{renderBot(m)}</div>
+                  <div className="w-full break-words">{renderBot(m)}</div>
                 </div>
               ),
             )}
             {typing && (
               <div className="flex" role="status" aria-label={tr("Sedang mengetik")}>
-                <div className="rounded-2xl rounded-bl-md bg-card border border-line px-3.5 py-2.5 sm:px-4 sm:py-3 text-ink-soft text-[length:calc(13.5px*var(--fs))] sm:text-[length:calc(15px*var(--fs))] flex items-center gap-2">
+                <div className="text-ink-soft text-[length:calc(13.5px*var(--fs))] flex items-center gap-2">
                   <span className="flex gap-1" aria-hidden>
                     {[0, 1, 2].map((i) => (
-                      <span key={i} className="h-2 w-2 rounded-full bg-ink-soft animate-bounce" style={{ animationDelay: `${i * 0.15}s` }} />
+                      <span key={i} className="h-1.5 w-1.5 rounded-full bg-ink-soft animate-bounce" style={{ animationDelay: `${i * 0.15}s` }} />
                     ))}
                   </span>
                   {tr("sedang mengetik...")}
@@ -441,7 +442,7 @@ export function HelpChatbot() {
 
           {/* input */}
           <form
-            className="flex items-center gap-2 p-2.5 sm:p-3 border-t border-line bg-card shrink-0"
+            className="flex items-center gap-2 px-4 py-3 border-t border-line bg-surface shrink-0"
             onSubmit={(e) => {
               e.preventDefault();
               ask(input);
@@ -459,15 +460,15 @@ export function HelpChatbot() {
               autoComplete="off"
               enterKeyHint="send"
               maxLength={200}
-              className="flex-1 min-w-0 rounded-xl border border-line bg-surface px-3.5 py-2.5 sm:px-4 sm:py-3 text-[length:max(16px,calc(16px*var(--fs)))] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+              className="flex-1 min-w-0 rounded-lg border border-line bg-card px-3.5 py-2.5 text-[length:max(16px,calc(16px*var(--fs)))] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
             />
             <button
               type="submit"
               disabled={!input.trim() || typing}
               aria-label={tr("Kirim pertanyaan")}
-              className="h-11 w-11 sm:h-12 sm:w-12 shrink-0 rounded-xl bg-brand text-white grid place-items-center hover:bg-brand-dark disabled:opacity-40 active:scale-95 transition"
+              className="h-11 w-11 shrink-0 rounded-lg bg-brand text-white grid place-items-center hover:bg-brand-dark disabled:opacity-40 active:scale-95 transition"
             >
-              <Send size={20} className="size-[18px] sm:size-5" />
+              <Send size={18} strokeWidth={1.8} />
             </button>
           </form>
         </div>
