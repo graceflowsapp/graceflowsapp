@@ -135,6 +135,11 @@ export async function markNotificationsRead(ids: string[]) {
   await Promise.all(ids.map((id) => store.update("notifications", id, { read: true })));
 }
 
+/** Remove notifications from my list (the bell). Only the recipient may delete them (firestore.rules). */
+export async function dismissNotifications(ids: string[]) {
+  await Promise.all(ids.map((id) => store.remove("notifications", id)));
+}
+
 /* ---------------- Swap: the assigned servant finds their own replacement ---------------- */
 
 const whenOf = (service: Service) => `${service.title} · ${formatDateShort(service.date)} ${service.time}`;

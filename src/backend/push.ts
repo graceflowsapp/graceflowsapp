@@ -84,12 +84,22 @@ export async function enablePush(): Promise<PushState> {
 /** Stop pushes to this device for the active church (and forget the device). */
 export async function disablePush(): Promise<PushState> {
   await forgetDevice();
+  localStorage.setItem(FLAG, "off"); // turned off on purpose: the app won't ask again
   return pushState();
+}
+
+/** True when the person switched phone notifications off themself in Profil (then the app doesn't ask). */
+export function pushTurnedOff() {
+  try {
+    return localStorage.getItem(FLAG) === "off";
+  } catch {
+    return false;
+  }
 }
 
 /** On sign-out: this device should not keep receiving the previous person's notifications. */
 export async function forgetDevice() {
-  localStorage.setItem(FLAG, "off"); // the next person on this phone turns it on for themself
+  localStorage.removeItem(FLAG); // the next person on this phone gets asked for themself
   try {
     const uid = firebaseAuth().currentUser?.uid;
     const sub = "serviceWorker" in navigator ? await currentSubscription(false) : null;

@@ -1,5 +1,5 @@
 /* GraceFlow service worker — app-shell caching so the PWA opens offline. */
-const VERSION = "graceflow-v5";
+const VERSION = "graceflow-v8";
 const SHELL = ["/", "/jadwal", "/profil", "/login", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -71,6 +71,10 @@ self.addEventListener("push", (event) => {
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
       tag: d.tag || undefined,
+      // sound + vibration: Android shows a pop-up ("heads-up") only for notifications that alert, not silent ones
+      silent: false,
+      vibrate: [200, 100, 200],
+      timestamp: Date.now(),
       data: { link: d.link || "/" },
     }),
   );
@@ -79,27 +83,7 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const target = new URL((event.notification.data && event.notification.data.link) || "/", self.location.origin).href;
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
-      const win = wins.find((w) => new URL(w.url).origin === self.location.origin);
-      if (win) return win.focus().then((w) => (w && "navigate" in w ? w.navigate(target) : undefined));
-      return self.clients.openWindow(target);
-    }),
-  );
-});
-self.addEventListener("push", (event) => {
-  const data = event.data ? event.data.json() : {};
-  event.waitUntil(
-    self.registration.showNotification(data.title || "GraceFlow", {
-      body: data.body || "",
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-64.png",
-      data: { link: data.link || "/" },
-    }),
-  );
-});
-
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  event.waitUntil(self.clients.openWindow(event.notification.data?.link || "/"));
+  // openWindow() opens the installed app when there is one (Android routes links in the app's scope to it);
+  // focusing an existing window first could bring up a browser tab instead of the installed app.
+  event.waitUntil(self.clients.openWindow(target));
 });

@@ -5,10 +5,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bell, CalendarDays, Check, Home, LayoutGrid, LogOut, Menu, Plus, ShieldCheck, Tags, ToggleRight, User, X } from "lucide-react";
 import { useApp } from "./providers";
-import { Avatar, Button, Empty, Modal, cn } from "./ui";
+import { Avatar, Button, Empty, Modal, cn, toast } from "./ui";
 import { HelpChatbot } from "./HelpChatbot";
-import { markNotificationsRead } from "@/backend/actions";
-import { haptic, confirmLogout } from "@/lib/feedback";
+import { PushPrompt } from "./PushPrompt";
+import { dismissNotifications, markNotificationsRead } from "@/backend/actions";
+import { ask, haptic, confirmLogout } from "@/lib/feedback";
+import type { AppNotification } from "@/lib/types";
 import { relativeDay } from "@/lib/dates";
 import { showMsg, tr } from "@/lib/i18n";
 
@@ -166,6 +168,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Floating help chatbot (bottom-right) */}
       <HelpChatbot />
+      <PushPrompt />
 
       {/* Mobile burger drawer */}
       <div className={cn("md:hidden fixed inset-0 z-50", menuOpen || drag !== null ? "visible" : "invisible")} aria-hidden={!menuOpen}>
@@ -229,21 +232,100 @@ export function AppShell({ children }: { children: ReactNode }) {
         {notifications.length === 0 ? (
           <Empty icon={<Bell size={20} />} title={tr("Belum ada notifikasi")} />
         ) : (
-          <ul className="divide-y divide-line -my-2">
-            {notifications.slice(0, 40).map((n) => (
-              <li key={n.id} className="py-3 flex gap-3">
-                <span className={cn("mt-1.5 h-2 w-2 rounded-full shrink-0", n.read ? "bg-transparent" : "bg-brand")} />
-                <div>
-                  <p className="text-sm font-medium">{showMsg(n.i18n?.title, n.title)}</p>
-                  <p className="text-sm text-ink-soft">{showMsg(n.i18n?.body, n.body)}</p>
-                  <p className="text-[length:calc(11px*var(--fs))] text-ink-soft mt-1">{relativeDay(n.createdAt.slice(0, 10))}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <>
+            <div className="flex items-center justify-between -mt-1 mb-1">
+              <p className="text-xs text-ink-soft">{tr("Geser ke samping atau ketuk × untuk menghapus")}</p>
+              <button
+                className="shrink-0 whitespace-nowrap text-xs font-semibold text-brand px-2 py-1 rounded-lg hover:bg-brand-soft"
+                onClick={async () => {
+                  const ids = notifications.map((n) => n.id);
+                  const ok = await ask({
+                    title: tr("Hapus semua notifikasi?"),
+                    message: tr("{n} notifikasi akan dihapus dari daftar ini.", { n: ids.length }),
+                    confirmText: tr("Hapus semua"),
+                    cancelText: tr("Batal"),
+                    tone: "danger",
+                  });
+                  if (!ok) return;
+                  dismissNotifications(ids).catch(() => toast(tr("Gagal menghapus notifikasi")));
+                }}
+              >
+                {tr("Hapus semua")}
+              </button>
+            </div>
+            <ul className="divide-y divide-line -mb-2 overflow-hidden">
+              {notifications.slice(0, 40).map((n) => (
+                <NotificationItem key={n.id} n={n} />
+              ))}
+            </ul>
+          </>
         )}
       </Modal>
     </div>
+  );
+}
+
+/** One row in the bell list: swipe it sideways (or tap ×) to remove it. */
+function NotificationItem({ n }: { n: AppNotification }) {
+  const [dx, setDx] = useState(0);
+  const [gone, setGone] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const start = useRef<{ x: number; y: number; horizontal: boolean | null } | null>(null);
+
+  const dismiss = (dir = -1) => {
+    haptic("tap");
+    setDx(dir * 480);
+    setGone(true);
+    setTimeout(() => dismissNotifications([n.id]).catch(() => toast(tr("Gagal menghapus notifikasi"))), 180);
+  };
+
+  return (
+    <li
+      className={cn("relative transition-[max-height,opacity] duration-200", gone ? "max-h-0 opacity-0" : "max-h-60")}
+      // stopPropagation: a sideways swipe here must not also open/close the side menu (useDrawerSwipe)
+      onTouchStart={(e) => {
+        e.stopPropagation();
+        start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, horizontal: null };
+      }}
+      onTouchMove={(e) => {
+        e.stopPropagation();
+        const s = start.current;
+        if (!s) return;
+        const mx = e.touches[0].clientX - s.x;
+        const my = e.touches[0].clientY - s.y;
+        if (s.horizontal === null && Math.abs(mx) + Math.abs(my) > 8) {
+          s.horizontal = Math.abs(mx) > Math.abs(my);
+          if (s.horizontal) setDragging(true);
+        }
+        if (s.horizontal) setDx(mx);
+      }}
+      onTouchEnd={(e) => {
+        e.stopPropagation();
+        start.current = null;
+        setDragging(false);
+        if (Math.abs(dx) > 90) dismiss(dx > 0 ? 1 : -1);
+        else setDx(0);
+      }}
+    >
+      <div
+        className={cn("py-3 flex gap-3 bg-card", !dragging && "transition-transform duration-200")}
+        style={{ transform: dx ? `translateX(${dx}px)` : undefined, opacity: dx ? Math.max(0.3, 1 - Math.abs(dx) / 300) : undefined }}
+      >
+        <span className={cn("mt-1.5 h-2 w-2 rounded-full shrink-0", n.read ? "bg-transparent" : "bg-brand")} />
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium">{showMsg(n.i18n?.title, n.title)}</p>
+          <p className="text-sm text-ink-soft">{showMsg(n.i18n?.body, n.body)}</p>
+          <p className="text-[length:calc(11px*var(--fs))] text-ink-soft mt-1">{relativeDay(n.createdAt.slice(0, 10))}</p>
+        </div>
+        <button
+          onClick={() => dismiss()}
+          aria-label={tr("Hapus notifikasi")}
+          className="shrink-0 self-start -mr-1 h-8 w-8 grid place-items-center rounded-lg text-ink-soft hover:text-ink hover:bg-surface"
+        >
+          <X size={16} />
+        </button>
+      </div>
+    </li>
   );
 }
 
