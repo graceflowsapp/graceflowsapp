@@ -190,9 +190,23 @@ service cloud.firestore {
       }
 
       match /notifications/{id} {
-        allow read: if signedIn() && resource.data.userId == request.auth.uid && isMember(cid);
+        // the recipient, or the person who created it (the push Worker reads it as them to send the phone notification)
+        allow read: if signedIn() && isMember(cid)
+          && (resource.data.userId == request.auth.uid || resource.data.get('createdBy', '') == request.auth.uid);
         allow create: if isMember(cid);
         allow update: if signedIn() && resource.data.userId == request.auth.uid && onlyChanges(['read']);
+        allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+      }
+
+      // Phone push addresses (Profil -> Notifikasi di HP). Members may read them so the push Worker, acting as the
+      // sender, can find the recipient's devices; an address is useless without the Worker's private VAPID key.
+      match /pushSubs/{id} {
+        allow read: if isMember(cid);
+        allow create: if isMember(cid) && request.resource.data.userId == request.auth.uid
+          && request.resource.data.endpoint is string && request.resource.data.endpoint.matches('https://.+');
+        allow update: if isMember(cid) && resource.data.userId == request.auth.uid
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.endpoint is string && request.resource.data.endpoint.matches('https://.+');
         allow delete: if signedIn() && resource.data.userId == request.auth.uid;
       }
     }

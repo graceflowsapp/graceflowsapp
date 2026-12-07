@@ -14,6 +14,7 @@ const eslintConfig = [
   {
     ignores: [
       "node_modules/**",
+      "push-worker/**",
       ".next/**",
       "out/**",
       "build/**",

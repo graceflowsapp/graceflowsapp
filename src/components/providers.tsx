@@ -1,5 +1,6 @@
 "use client";
 
+import { syncPush } from "@/backend/push";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   createDemoAccount as createDemoAccountDoc,
@@ -133,6 +134,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setLoadedChurch(null);
     setChurchScope(uid ? activeChurchId : null);
+    if (uid && activeChurchId) syncPush();
     if (!uid || !activeChurchId) {
       setUsers([]);
       setMinistries([]);

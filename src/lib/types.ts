@@ -183,6 +183,10 @@ export interface AppNotification {
   link?: string;
   /** Translatable title/body (see lib/i18n nm); title/body above hold the Indonesian text. */
   i18n?: { title: { k: string; p?: Record<string, string> }; body: { k: string; p?: Record<string, string> } };
+  /** English title/body, used for phone notifications of people who use the app in English. */
+  en?: { title: string; body: string };
+  /** Who created it (lets the push Worker read it as that person). */
+  createdBy?: string;
 }
 
 export type CollectionName =

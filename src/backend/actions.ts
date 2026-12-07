@@ -1,6 +1,8 @@
 "use client";
 
 import { store } from "./store";
+import { queuePush } from "./push";
+import { firebaseAuth, isFirebaseConfigured } from "./firebase";
 import type { AppNotification, Assignment, Ministry, MinistryGroup, Service, UserProfile } from "@/lib/types";
 import { formatDateShort, nowISO } from "@/lib/dates";
 import { ALL_POSITIONS } from "@/lib/scheduling";
@@ -17,11 +19,15 @@ export async function notify(userId: string, title: Msg, body: Msg, link?: strin
     title: trIn("id", title.k, title.p),
     body: trIn("id", body.k, body.p),
     i18n: { title, body },
+    // English text for phone notifications of people using the app in English (the Worker cannot translate)
+    en: { title: trIn("en", title.k, title.p), body: trIn("en", body.k, body.p) },
+    createdBy: isFirebaseConfigured ? firebaseAuth().currentUser?.uid : undefined,
     read: false,
     createdAt: nowISO(),
     link,
   };
   await store.set("notifications", n.id, n);
+  queuePush(n.id);
 }
 
 export async function assignSlot(params: {

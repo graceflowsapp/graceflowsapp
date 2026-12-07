@@ -4,6 +4,7 @@
  * Sign-in state and the live data of the open church. The UI (components/providers.tsx) only calls these
  * functions; it never touches Firebase Auth or the raw store itself.
  */
+import { forgetDevice } from "./push";
 import { GoogleAuthProvider, onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from "firebase/auth";
 import { firebaseAuth, isFirebaseConfigured } from "./firebase";
 import { raw, resetDemoData, setChurchScope, store } from "./store";
@@ -86,6 +87,7 @@ export async function signInWithGoogle() {
 }
 
 export async function signOutUser() {
+  await forgetDevice();
   setChurchScope(null);
   if (isFirebaseConfigured) await signOut(firebaseAuth());
   else setDemoUser(null);

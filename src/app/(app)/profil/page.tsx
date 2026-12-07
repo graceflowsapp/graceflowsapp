@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CalendarDays, Camera, ChevronRight, Download, KeyRound, LogOut, Palette, Pencil } from "lucide-react";
+import { Bell, CalendarDays, Camera, ChevronRight, Download, KeyRound, LogOut, Palette, Pencil } from "lucide-react";
 import { IOSInstallSteps, useInstall } from "@/components/InstallPrompt";
 import { serviceLine, useMyDuties } from "@/components/duty";
 import { ThemeSettings } from "@/components/ThemeSettings";
@@ -10,7 +10,8 @@ import { AccountLoginSettings } from "@/components/AccountLoginSettings";
 import { displayLogin } from "@/backend/username";
 import { useApp } from "@/components/providers";
 import { confirmLogout } from "@/lib/feedback";
-import { Avatar, Badge, Button, Card, Field, Modal, SectionTitle, cn, inputCls, toast } from "@/components/ui";
+import { Avatar, Badge, Button, Card, Field, Modal, SectionTitle, Toggle, cn, inputCls, toast } from "@/components/ui";
+import { disablePush, enablePush, pushState, type PushState } from "@/backend/push";
 import { TEXT_SIZES, loadTheme } from "@/lib/theme";
 import { LANGS, getLang } from "@/lib/i18n";
 import { updateProfile } from "@/backend/actions";
@@ -115,7 +116,11 @@ export default function ProfilePage() {
                 ) : null;
               })}
             </div>
-            {myPositions.length > 0 && <p className="text-[length:calc(12px*var(--fs))] text-ink-soft mt-2">{tr("Posisi:")} {myPositions.join(", ")}</p>}
+            {myPositions.length > 0 && (
+              <p className="text-[length:calc(12px*var(--fs))] text-ink-soft mt-2">
+                {tr("Posisi:")} {myPositions.join(", ")}
+              </p>
+            )}
             <Button
               variant="primary"
               size="sm"
@@ -134,10 +139,9 @@ export default function ProfilePage() {
 
       <SectionTitle>{tr("Pengaturan")}</SectionTitle>
       <Card className="divide-y divide-line overflow-hidden">
-        {!demo && (
-          <SettingsRow icon={<KeyRound size={18} />} title={tr("Akun & login")} value={displayLogin(me)} onClick={() => setSheet("account")} />
-        )}
+        {!demo && <SettingsRow icon={<KeyRound size={18} />} title={tr("Akun & login")} value={displayLogin(me)} onClick={() => setSheet("account")} />}
         <SettingsRow icon={<Palette size={18} />} title={tr("Tampilan")} value={displaySummary()} onClick={() => setSheet("display")} />
+        {!demo && <PushRow />}
       </Card>
       <Modal open={sheet === "account"} onClose={() => setSheet(null)} title={tr("Akun & login")}>
         <AccountLoginSettings bare />
@@ -184,9 +188,15 @@ export default function ProfilePage() {
           )}
         </div>
         <div className="flex justify-between text-[length:calc(12px*var(--fs))] mt-2">
-          <span className="text-success">{tr("✓ Hadir")} {stats.confirmed}</span>
-          <span className="text-danger-ink">{tr("✗ Berhalangan")} {stats.declined}</span>
-          <span className="text-ink-soft">{tr("Belum")} {stats.pending}</span>
+          <span className="text-success">
+            {tr("✓ Hadir")} {stats.confirmed}
+          </span>
+          <span className="text-danger-ink">
+            {tr("✗ Berhalangan")} {stats.declined}
+          </span>
+          <span className="text-ink-soft">
+            {tr("Belum")} {stats.pending}
+          </span>
         </div>
       </Card>
       {upcoming[0] && (
@@ -194,8 +204,12 @@ export default function ProfilePage() {
           <Card className="p-4 mt-2 flex items-center gap-3 hover:border-brand">
             <CalendarDays size={18} className="text-brand" />
             <div className="flex-1 text-sm">
-              <div className="font-medium">{tr("Tugas berikutnya:")} {upcoming[0].assignment.position}</div>
-              <div className="text-[length:calc(12px*var(--fs))] text-ink-soft">{formatDateShort(upcoming[0].service.date)} · {serviceLine(upcoming[0].service)}</div>
+              <div className="font-medium">
+                {tr("Tugas berikutnya:")} {upcoming[0].assignment.position}
+              </div>
+              <div className="text-[length:calc(12px*var(--fs))] text-ink-soft">
+                {formatDateShort(upcoming[0].service.date)} · {serviceLine(upcoming[0].service)}
+              </div>
             </div>
             <span className="text-xs text-brand font-medium">{tr("Kalender →")}</span>
           </Card>
@@ -217,7 +231,11 @@ export default function ProfilePage() {
               </div>
             );
           })}
-          {stats.lastServed && <p className="text-[length:calc(12px*var(--fs))] text-ink-soft pt-1">{tr("Terakhir melayani:")} {formatDateShort(stats.lastServed)}</p>}
+          {stats.lastServed && (
+            <p className="text-[length:calc(12px*var(--fs))] text-ink-soft pt-1">
+              {tr("Terakhir melayani:")} {formatDateShort(stats.lastServed)}
+            </p>
+          )}
         </Card>
       )}
 
@@ -249,6 +267,51 @@ function SettingsRow({ icon, title, value, onClick }: { icon: React.ReactNode; t
       </span>
       <ChevronRight size={18} className="shrink-0 text-ink-soft" />
     </button>
+  );
+}
+
+const PUSH_HINT: Record<PushState, string> = {
+  unsupported: "Browser ini belum mendukung notifikasi",
+  "needs-install": "Di iPhone/iPad: tambahkan GraceFlow ke layar utama dulu",
+  blocked: "Diblokir — izinkan notifikasi untuk GraceFlow di pengaturan HP/browser",
+  off: "Mati — nyalakan agar HP berbunyi saat kamu dijadwalkan",
+  on: "Aktif di perangkat ini",
+};
+
+/** Profil → Notifikasi di HP: Web Push for this device (see backend/push.ts). */
+function PushRow() {
+  const [state, setState] = useState<PushState>("unsupported");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setState(pushState()), []);
+  const can = state === "on" || state === "off";
+  const toggle = async (on: boolean) => {
+    setBusy(true);
+    try {
+      const next = on ? await enablePush() : await disablePush();
+      setState(next);
+      if (on && next === "on") toast(tr("Notifikasi HP aktif"));
+      if (on && next === "blocked") toast(tr(PUSH_HINT.blocked));
+    } catch (e) {
+      toast(tr("Gagal: {message}", { message: (e as Error).message }));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="w-full flex items-center gap-3 px-4 py-3.5">
+      <span className="h-10 w-10 shrink-0 rounded-xl bg-brand-soft text-brand grid place-items-center">
+        <Bell size={18} />
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="block font-semibold">{tr("Notifikasi di HP")}</span>
+        <span className="block text-[length:calc(13px*var(--fs))] text-ink-soft">{tr(PUSH_HINT[state])}</span>
+      </span>
+      {can && (
+        <span className={cn(busy && "opacity-50 pointer-events-none")}>
+          <Toggle checked={state === "on"} onChange={toggle} label={tr("Notifikasi di HP")} />
+        </span>
+      )}
+    </div>
   );
 }
 
