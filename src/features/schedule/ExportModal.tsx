@@ -1,18 +1,18 @@
 "use client";
 
 import { serviceLine } from "@/components/duty";
-import { POSTER_H, POSTER_W, Poster } from "@/components/Poster";
+import { POSTER_H, POSTER_W, Poster, RosterPoster } from "@/components/Poster";
 import { useApp } from "@/components/providers";
 import { Select } from "@/components/Select";
 import { Button, Modal, cn, inputCls, toast } from "@/components/ui";
 import { formatDateLong, formatMonth, monthKey, parseISODate } from "@/lib/dates";
 import { locale, tr } from "@/lib/i18n";
-import { slotsForService } from "@/lib/scheduling";
+import { slotsForService, sortServices } from "@/lib/scheduling";
 import type { Service } from "@/lib/types";
 import { openWhatsApp, scheduleToWhatsAppText } from "@/lib/whatsapp";
 import { toPng } from "html-to-image";
 import { CalendarDays, Copy, Download, ImageIcon, MessageCircle } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 export function ExportModal({
   monthServices,
@@ -54,26 +54,18 @@ export function ExportModal({
     const [y, m] = k.split("-").map(Number);
     return formatMonth(y, m - 1);
   };
-  const scoped =
-    scope === "day"
-      ? dayServices
-      : scope === "month"
-        ? mine.filter((s) => monthKey(s.date) === month)
-        : rangeOk
-          ? mine.filter((s) => s.date >= from && s.date <= to)
-          : [];
-  const period =
-    scope === "day"
-      ? formatDateLong(selected)
-      : scope === "month"
-        ? monthName(month)
-        : from === to
-          ? formatDateLong(from)
-          : `${dayMon(from)} – ${dayMon(to)} ${to.slice(0, 4)}`;
+  const inPeriod = (k: "month" | "range") =>
+    k === "month" ? mine.filter((s) => monthKey(s.date) === month) : rangeOk ? mine.filter((s) => s.date >= from && s.date <= to) : [];
+  const periodName = (k: "month" | "range") =>
+    k === "month" ? monthName(month) : from === to ? formatDateLong(from) : `${dayMon(from)} – ${dayMon(to)} ${to.slice(0, 4)}`;
+  const scoped = scope === "day" ? dayServices : inPeriod(scope);
+  const period = scope === "day" ? formatDateLong(selected) : periodName(scope);
   const [posterService, setPosterService] = useState<Service | undefined>(
     dayServices.find((s) => s.ministries.includes(ministryIds[0])) ?? monthServices.find((s) => s.ministries.includes(ministryIds[0])),
   );
+  const [posterScope, setPosterScope] = useState<"one" | "month" | "range">("one");
   const posterRef = useRef<HTMLDivElement>(null);
+  const [posterH, setPosterH] = useState(POSTER_H);
   const [busy, setBusy] = useState(false);
 
   const text = scheduleToWhatsAppText({
@@ -91,12 +83,77 @@ export function ExportModal({
 
   const map = new Map(assignments.map((a) => [a.id, a]));
   const posterSlots = posterService ? slotsForService(posterService, ministries, map, [posterMinistryId]) : [];
+  const rosterRows =
+    posterScope === "one"
+      ? []
+      : inPeriod(posterScope)
+          .filter((s) => s.ministries.includes(posterMinistryId))
+          .sort(sortServices)
+          .map((s) => ({ service: s, slots: slotsForService(s, ministries, map, [posterMinistryId]) }));
+  const hasPoster = posterScope === "one" ? !!posterService : rosterRows.length > 0;
   const scale = 300 / POSTER_W;
 
+  // the roster poster grows with the list; track its real height for the preview and the PNG
+  useEffect(() => {
+    const node = posterRef.current;
+    if (!node) return;
+    const ro = new ResizeObserver(() => setPosterH(node.offsetHeight));
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, [tab, posterScope, hasPoster]);
+
+  const fileTag = posterScope === "one" ? posterService?.date : posterScope === "month" ? month : `${from}_${to}`;
   const makePng = async () => {
     const node = posterRef.current!;
-    return toPng(node, { width: POSTER_W, height: POSTER_H, pixelRatio: 1, cacheBust: true });
+    return toPng(node, { width: POSTER_W, height: node.offsetHeight, pixelRatio: 1, cacheBust: true });
   };
+
+  const chips = <K extends string>(items: [K, string][], value: K, set: (k: K) => void) => (
+    <div className="flex flex-wrap gap-2 mb-3">
+      {items.map(([k, label]) => (
+        <button
+          key={k}
+          onClick={() => set(k)}
+          aria-pressed={value === k}
+          className={cn("rounded-full border px-3 py-1 text-xs", value === k ? "border-brand bg-brand-soft text-brand" : "border-line")}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+  const periodPicker = (k: "month" | "range", count: number, pool: Service[]) =>
+    k === "month" ? (
+      <div className="mb-3">
+        <Select
+          value={month}
+          ariaLabel={tr("Pilih bulan")}
+          onChange={setMonth}
+          options={months.map((m) => ({
+            value: m,
+            label: monthName(m),
+            description: tr("{n} ibadah", { n: pool.filter((s) => monthKey(s.date) === m).length }),
+            icon: <CalendarDays size={17} />,
+          }))}
+        />
+      </div>
+    ) : (
+      <div className="mb-3">
+        <div className="grid grid-cols-2 gap-2">
+          <label className="block">
+            <span className="block text-xs font-medium text-ink-soft mb-1">{tr("Dari")}</span>
+            <input type="date" className={inputCls} value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+          </label>
+          <label className="block">
+            <span className="block text-xs font-medium text-ink-soft mb-1">{tr("Sampai")}</span>
+            <input type="date" className={inputCls} value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+          </label>
+        </div>
+        <p className={cn("mt-1.5 text-[length:calc(12px*var(--fs))]", rangeOk ? "text-ink-soft" : "text-danger-ink")}>
+          {rangeOk ? tr("{n} ibadah dalam rentang ini", { n: count }) : tr("Tanggal akhir harus sesudah tanggal awal")}
+        </p>
+      </div>
+    );
 
   return (
     <Modal open onClose={onClose} title={tr("Ekspor ke WhatsApp")} wide>
@@ -104,64 +161,29 @@ export function ExportModal({
         <button onClick={() => setTab("text")} className={cn("rounded-lg py-1.5 text-sm font-medium", tab === "text" ? "bg-card shadow-sm" : "text-ink-soft")}>
           {tr("Teks rapi")}
         </button>
-        <button onClick={() => setTab("poster")} className={cn("rounded-lg py-1.5 text-sm font-medium", tab === "poster" ? "bg-card shadow-sm" : "text-ink-soft")}>
+        <button
+          onClick={() => setTab("poster")}
+          className={cn("rounded-lg py-1.5 text-sm font-medium", tab === "poster" ? "bg-card shadow-sm" : "text-ink-soft")}
+        >
           {tr("Poster foto")}
         </button>
       </div>
 
       {tab === "text" ? (
         <>
-          <div className="flex flex-wrap gap-2 mb-3">
-            {(
-              [
-                ...(dayServices.length ? [["day", tr("Tanggal terpilih")]] : []),
-                ["month", tr("Bulan")],
-                ["range", tr("Rentang tanggal")],
-              ] as [typeof scope, string][]
-            ).map(([k, label]) => (
-              <button
-                key={k}
-                onClick={() => setScope(k)}
-                aria-pressed={scope === k}
-                className={cn("rounded-full border px-3 py-1 text-xs", scope === k ? "border-brand bg-brand-soft text-brand" : "border-line")}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {scope === "month" && (
-            <div className="mb-3">
-              <Select
-                value={month}
-                ariaLabel={tr("Pilih bulan")}
-                onChange={setMonth}
-                options={months.map((k) => ({
-                  value: k,
-                  label: monthName(k),
-                  description: tr("{n} ibadah", { n: mine.filter((s) => monthKey(s.date) === k).length }),
-                  icon: <CalendarDays size={17} />,
-                }))}
-              />
-            </div>
+          {chips<typeof scope>(
+            [
+              ...(dayServices.length ? ([["day", tr("Tanggal terpilih")]] as [typeof scope, string][]) : []),
+              ["month", tr("Bulan")],
+              ["range", tr("Rentang tanggal")],
+            ],
+            scope,
+            setScope,
           )}
-          {scope === "range" && (
-            <div className="mb-3">
-              <div className="grid grid-cols-2 gap-2">
-                <label className="block">
-                  <span className="block text-xs font-medium text-ink-soft mb-1">{tr("Dari")}</span>
-                  <input type="date" className={inputCls} value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
-                </label>
-                <label className="block">
-                  <span className="block text-xs font-medium text-ink-soft mb-1">{tr("Sampai")}</span>
-                  <input type="date" className={inputCls} value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
-                </label>
-              </div>
-              <p className={cn("mt-1.5 text-[length:calc(12px*var(--fs))]", rangeOk ? "text-ink-soft" : "text-danger-ink")}>
-                {rangeOk ? tr("{n} ibadah dalam rentang ini", { n: scoped.length }) : tr("Tanggal akhir harus sesudah tanggal awal")}
-              </p>
-            </div>
-          )}
-          <pre className="whitespace-pre-wrap text-[length:calc(12px*var(--fs))] bg-[#e7ffdb] text-[#1f2b1f] rounded-xl p-3 max-h-80 overflow-y-auto font-sans">{text}</pre>
+          {scope !== "day" && periodPicker(scope, scoped.length, mine)}
+          <pre className="whitespace-pre-wrap text-[length:calc(12px*var(--fs))] bg-[#e7ffdb] text-[#1f2b1f] rounded-xl p-3 max-h-80 overflow-y-auto font-sans">
+            {text}
+          </pre>
           <div className="flex gap-2 mt-3">
             <Button
               variant="secondary"
@@ -196,38 +218,66 @@ export function ExportModal({
               />
             </div>
           )}
-          <div className="mb-3">
-            <Select
-              value={posterService?.id}
-              ariaLabel={tr("Pilih ibadah")}
-              placeholder={tr("Pilih ibadah")}
-              onChange={(id) => setPosterService(posterServices.find((s) => s.id === id))}
-              options={posterServices.map((s) => ({
-                value: s.id,
-                label: formatDateLong(s.date),
-                description: serviceLine(s) + (s.label ? ` · ${s.label}` : ""),
-                icon: <CalendarDays size={17} />,
-              }))}
-            />
-          </div>
-          {posterService && (
-            <div className="mx-auto overflow-hidden rounded-xl shadow" style={{ width: POSTER_W * scale, height: POSTER_H * scale }}>
-              <div style={{ transform: `scale(${scale})`, transformOrigin: "top left" }}>
-                <Poster ref={posterRef} service={posterService} ministry={ministry} slots={posterSlots} users={users} churchName={church?.name ?? ""} />
+          {chips<typeof posterScope>(
+            [
+              ["one", tr("Satu ibadah")],
+              ["month", tr("Bulan")],
+              ["range", tr("Rentang tanggal")],
+            ],
+            posterScope,
+            setPosterScope,
+          )}
+          {posterScope !== "one" && periodPicker(posterScope, rosterRows.length, mine.filter((s) => s.ministries.includes(posterMinistryId)))}
+          {posterScope === "one" && (
+            <div className="mb-3">
+              <Select
+                value={posterService?.id}
+                ariaLabel={tr("Pilih ibadah")}
+                placeholder={tr("Pilih ibadah")}
+                onChange={(id) => setPosterService(posterServices.find((s) => s.id === id))}
+                options={posterServices.map((s) => ({
+                  value: s.id,
+                  label: formatDateLong(s.date),
+                  description: serviceLine(s) + (s.label ? ` · ${s.label}` : ""),
+                  icon: <CalendarDays size={17} />,
+                }))}
+              />
+            </div>
+          )}
+          {hasPoster ? (
+            <div className="mx-auto overflow-hidden rounded-xl shadow max-h-[60vh] overflow-y-auto" style={{ width: POSTER_W * scale }}>
+              <div style={{ height: posterH * scale }}>
+                <div style={{ transform: `scale(${scale})`, transformOrigin: "top left", width: POSTER_W }}>
+                  {posterScope === "one" ? (
+                    <Poster ref={posterRef} service={posterService!} ministry={ministry} slots={posterSlots} users={users} churchName={church?.name ?? ""} />
+                  ) : (
+                    <RosterPoster
+                      ref={posterRef}
+                      rows={rosterRows}
+                      ministry={ministry}
+                      users={users}
+                      churchName={church?.name ?? ""}
+                      period={periodName(posterScope)}
+                    />
+                  )}
+                </div>
               </div>
             </div>
+          ) : (
+            posterScope !== "one" &&
+            rangeOk && <p className="text-sm text-ink-soft text-center py-6">{tr("Tidak ada ibadah {name} di periode ini", { name: ministry.name })}</p>
           )}
           <div className="flex gap-2 mt-4">
             <Button
               variant="secondary"
-              disabled={busy}
+              disabled={busy || !hasPoster}
               onClick={async () => {
                 setBusy(true);
                 try {
                   const url = await makePng();
                   const a = document.createElement("a");
                   a.href = url;
-                  a.download = `jadwal-${ministry.id}-${posterService?.date}.png`;
+                  a.download = `jadwal-${ministry.id}-${fileTag}.png`;
                   a.click();
                 } catch (e) {
                   toast(tr("Gagal membuat poster: {message}", { message: (e as Error).message }));
@@ -241,13 +291,13 @@ export function ExportModal({
             <Button
               variant="whatsapp"
               className="flex-1"
-              disabled={busy}
+              disabled={busy || !hasPoster}
               onClick={async () => {
                 setBusy(true);
                 try {
                   const url = await makePng();
                   const blob = await (await fetch(url)).blob();
-                  const file = new File([blob], `jadwal-${ministry.id}.png`, { type: "image/png" });
+                  const file = new File([blob], `jadwal-${ministry.id}-${fileTag}.png`, { type: "image/png" });
                   if (navigator.canShare?.({ files: [file] })) {
                     await navigator.share({ files: [file], title: tr("Jadwal {name}", { name: ministry.name }) });
                   } else {

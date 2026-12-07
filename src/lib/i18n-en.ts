@@ -378,6 +378,8 @@ export const EN: Record<string, string> = {
   "Sampai": "To",
   "{n} ibadah dalam rentang ini": "{n} services in this range",
   "Tanggal akhir harus sesudah tanggal awal": "The end date must be after the start date",
+  "Satu ibadah": "One service",
+  "Tidak ada ibadah {name} di periode ini": "No {name} services in this period",
   "Belum ada komisi yang kamu koordinasi": "You don't coordinate any ministry yet",
   "Minta Superadmin memberi akses koordinator.": "Ask a Superadmin for coordinator access.",
   "Atur Jadwal": "Manage Schedule",
