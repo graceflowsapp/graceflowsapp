@@ -370,6 +370,14 @@ export const EN: Record<string, string> = {
   "Berhalangan · menunggu pengganti": "Can't come · waiting for a replacement",
 
   /* ---------- Atur Jadwal ---------- */
+  "Bulan": "Month",
+  "Rentang tanggal": "Date range",
+  "Pilih bulan": "Choose month",
+  "{n} ibadah": "{n} services",
+  "Dari": "From",
+  "Sampai": "To",
+  "{n} ibadah dalam rentang ini": "{n} services in this range",
+  "Tanggal akhir harus sesudah tanggal awal": "The end date must be after the start date",
   "Belum ada komisi yang kamu koordinasi": "You don't coordinate any ministry yet",
   "Minta Superadmin memberi akses koordinator.": "Ask a Superadmin for coordinator access.",
   "Atur Jadwal": "Manage Schedule",
