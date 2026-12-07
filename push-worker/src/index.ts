@@ -10,13 +10,22 @@
  *   3. send each one an encrypted Web Push (VAPID). Only this Worker has the VAPID private key.
  */
 import { buildPushPayload, type PushSubscription, type VapidKeys } from "@block65/webcrypto-web-push";
+import { remindAll, remindChurch, type RemindEnv } from "./remind";
 
-export interface Env {
+export interface Env extends RemindEnv {
   PROJECT_ID: string;
   VAPID_PUBLIC_KEY: string;
   VAPID_SUBJECT: string;
   VAPID_PRIVATE_KEY: string; // secret
   ALLOWED_ORIGINS: string; // comma-separated
+}
+
+/** constant-time compare for the REMIND_KEY header */
+function sameKey(a: string | null, b: string) {
+  if (!a || !b || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
 }
 
 const MAX_IDS = 10; // keeps every request well inside the free plan's 50 outgoing calls
@@ -46,6 +55,22 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
     const url = new URL(req.url);
     if (req.method === "GET" && url.pathname === "/") return json({ ok: true, service: "graceflow-push" }, 200, h);
+
+    // Daily reminder. POST /remind {churchId, userIds?, dry?} = one church (used by the cron's fan-out);
+    // POST /remind {all: true, dry?} = what the cron does (for a manual test). Both need the secret REMIND_KEY.
+    if (url.pathname === "/remind") {
+      if (req.method !== "POST" || !sameKey(req.headers.get("X-Remind-Key"), env.REMIND_KEY)) return json({ error: "not found" }, 404, {});
+      const body = (await req.json().catch(() => ({}))) as { all?: boolean; churchId?: string; userIds?: string[]; dry?: boolean };
+      try {
+        if (body.all) return json(await remindAll(env, !!body.dry), 200, {});
+        if (!body.churchId || !ID_RE.test(body.churchId)) return json({ error: "bad input" }, 400, {});
+        const users = Array.isArray(body.userIds) ? body.userIds.filter((u) => typeof u === "string" && ID_RE.test(u)).slice(0, 30) : undefined;
+        return json(await remindChurch(env, body.churchId, users, !!body.dry), 200, {});
+      } catch (e) {
+        return json({ error: (e as Error).message }, 500, {});
+      }
+    }
+
     if (req.method !== "POST" || url.pathname !== "/notify") return json({ error: "not found" }, 404, h);
 
     const token = req.headers.get("Authorization")?.match(/^Bearer (.+)$/)?.[1];
@@ -117,5 +142,14 @@ export default {
     }
     const statuses = await Promise.all(jobs);
     return json({ sent: statuses.filter((s) => s >= 200 && s < 300).length, failed: statuses.filter((s) => s < 200 || s >= 300).length }, 200, h);
+  },
+
+  /** Cron Trigger (wrangler.toml): every day 04:00 UTC = 12:00 WITA */
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(
+      remindAll(env)
+        .then((r) => console.log("daily reminder", JSON.stringify(r)))
+        .catch((e) => console.error("daily reminder failed", e)),
+    );
   },
 };

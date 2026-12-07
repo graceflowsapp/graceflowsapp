@@ -20,6 +20,9 @@ service cloud.firestore {
         && member(cid).get('deleted', false) == false;
     }
     function isChurchAdmin(cid) { return isMember(cid) && member(cid).role == 'superadmin'; }
+    // The daily-reminder robot (push-worker/src/remind.ts): a login that may only READ the church list, services,
+    // assignments and push addresses, so the 12:00 reminder can find unconfirmed duties. It can never write.
+    function isReminderBot() { return signedIn() && request.auth.uid == 'BOT_UID_PLACEHOLDER'; }
     function coordinates(cid, ministryId) {
       return isMember(cid) && (member(cid).role == 'superadmin'
         || (member(cid).role == 'coordinator' && ministryId in member(cid).coordinatorOf));
@@ -76,7 +79,7 @@ service cloud.firestore {
     // ---------- per church ----------
     match /churches/{cid} {
       allow get: if isMember(cid);
-      allow list: if false;
+      allow list: if isReminderBot();
       // Anyone signed in may register a NEW church; they must be its creator
       allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid;
       allow update: if isChurchAdmin(cid) && request.resource.data.createdBy == resource.data.createdBy;
@@ -138,7 +141,7 @@ service cloud.firestore {
       }
 
       match /services/{id} {
-        allow read: if isMember(cid);
+        allow read: if isMember(cid) || isReminderBot();
         allow create, delete: if isChurchAdmin(cid);
         allow update: if isChurchAdmin(cid)
           || (isMember(cid) && member(cid).role == 'coordinator' && onlyChanges(['rehearsals']))
@@ -152,7 +155,7 @@ service cloud.firestore {
       }
 
       match /assignments/{id} {
-        allow read: if isMember(cid);
+        allow read: if isMember(cid) || isReminderBot();
         allow create: if coordinates(cid, request.resource.data.ministryId);
         allow delete: if coordinates(cid, resource.data.ministryId);
         allow update: if coordinates(cid, resource.data.ministryId)
@@ -201,7 +204,7 @@ service cloud.firestore {
       // Phone push addresses (Profil -> Notifikasi di HP). Members may read them so the push Worker, acting as the
       // sender, can find the recipient's devices; an address is useless without the Worker's private VAPID key.
       match /pushSubs/{id} {
-        allow read: if isMember(cid);
+        allow read: if isMember(cid) || isReminderBot();
         allow create: if isMember(cid) && request.resource.data.userId == request.auth.uid
           && request.resource.data.endpoint is string && request.resource.data.endpoint.matches('https://.+');
         allow update: if isMember(cid) && resource.data.userId == request.auth.uid

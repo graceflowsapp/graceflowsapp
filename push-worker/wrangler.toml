@@ -7,4 +7,15 @@ PROJECT_ID = "graceflows-a029d"
 VAPID_PUBLIC_KEY = "BDZmzyMHnUqVdOyC_1FK0kb--hKeqUro2L_FWRUwkdfy4z6kv9v6gdb65qwPmAekD44zcgmDJSiJNDbPa7h-J1I"
 VAPID_SUBJECT = "https://graceflow.id"
 ALLOWED_ORIGINS = "https://graceflow.id,https://www.graceflow.id,https://graceflows-a029d.web.app,https://graceflows-a029d.firebaseapp.com"
-# VAPID_PRIVATE_KEY is a secret:  npx wrangler secret put VAPID_PRIVATE_KEY
+# the read-only robot login used by the daily reminder (Firebase Auth account created in the console)
+BOT_EMAIL = "pengingat-bot@graceflow.id"
+# Secrets (npx wrangler secret put NAME): VAPID_PRIVATE_KEY, BOT_PASSWORD, REMIND_KEY, FIREBASE_API_KEY
+
+# Daily reminder for unconfirmed duties: 04:00 UTC = 12:00 WITA
+[triggers]
+crons = ["0 4 * * *"]
+
+# lets the cron hand each church to a fresh run (each run has its own outgoing-call budget)
+[[services]]
+binding = "SELF"
+service = "graceflow-push"
