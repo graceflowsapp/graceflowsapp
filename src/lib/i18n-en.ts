@@ -371,7 +371,7 @@ export const EN: Record<string, string> = {
 
   /* ---------- Atur Jadwal ---------- */
   "Bulan": "Month",
-  "Rentang tanggal": "Date range",
+  "Rentang": "Range",
   "Pilih bulan": "Choose month",
   "{n} ibadah": "{n} services",
   "Dari": "From",

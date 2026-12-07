@@ -109,13 +109,19 @@ export function ExportModal({
   };
 
   const chips = <K extends string>(items: [K, string][], value: K, set: (k: K) => void) => (
-    <div className="flex flex-wrap gap-2 mb-3">
+    <div
+      className="mb-3 rounded-xl border border-line bg-surface p-1"
+      style={{ display: "grid", gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+    >
       {items.map(([k, label]) => (
         <button
           key={k}
           onClick={() => set(k)}
           aria-pressed={value === k}
-          className={cn("rounded-full border px-3 py-1 text-xs", value === k ? "border-brand bg-brand-soft text-brand" : "border-line")}
+          className={cn(
+            "min-h-9 rounded-lg px-2 text-[length:calc(13px*var(--fs))] font-medium leading-tight transition-colors",
+            value === k ? "bg-brand text-white shadow-sm" : "text-ink-soft hover:text-ink",
+          )}
         >
           {label}
         </button>
@@ -157,16 +163,27 @@ export function ExportModal({
 
   return (
     <Modal open onClose={onClose} title={tr("Ekspor ke WhatsApp")} wide>
-      <div className="grid grid-cols-2 bg-surface rounded-xl p-1 mb-4">
-        <button onClick={() => setTab("text")} className={cn("rounded-lg py-1.5 text-sm font-medium", tab === "text" ? "bg-card shadow-sm" : "text-ink-soft")}>
-          {tr("Teks rapi")}
-        </button>
-        <button
-          onClick={() => setTab("poster")}
-          className={cn("rounded-lg py-1.5 text-sm font-medium", tab === "poster" ? "bg-card shadow-sm" : "text-ink-soft")}
-        >
-          {tr("Poster foto")}
-        </button>
+      <div role="tablist" className="flex gap-6 border-b border-line mb-4 -mt-1">
+        {(
+          [
+            ["text", tr("Teks rapi"), <MessageCircle key="t" size={16} />],
+            ["poster", tr("Poster foto"), <ImageIcon key="p" size={16} />],
+          ] as const
+        ).map(([k, label, icon]) => (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={tab === k}
+            onClick={() => setTab(k)}
+            className={cn(
+              "relative -mb-px flex items-center gap-2 border-b-2 pb-2.5 pt-1 text-sm font-semibold transition-colors",
+              tab === k ? "border-brand text-ink" : "border-transparent text-ink-soft hover:text-ink",
+            )}
+          >
+            <span className={tab === k ? "text-brand" : ""}>{icon}</span>
+            {label}
+          </button>
+        ))}
       </div>
 
       {tab === "text" ? (
@@ -175,7 +192,7 @@ export function ExportModal({
             [
               ...(dayServices.length ? ([["day", tr("Tanggal terpilih")]] as [typeof scope, string][]) : []),
               ["month", tr("Bulan")],
-              ["range", tr("Rentang tanggal")],
+              ["range", tr("Rentang")],
             ],
             scope,
             setScope,
@@ -222,12 +239,17 @@ export function ExportModal({
             [
               ["one", tr("Satu ibadah")],
               ["month", tr("Bulan")],
-              ["range", tr("Rentang tanggal")],
+              ["range", tr("Rentang")],
             ],
             posterScope,
             setPosterScope,
           )}
-          {posterScope !== "one" && periodPicker(posterScope, rosterRows.length, mine.filter((s) => s.ministries.includes(posterMinistryId)))}
+          {posterScope !== "one" &&
+            periodPicker(
+              posterScope,
+              rosterRows.length,
+              mine.filter((s) => s.ministries.includes(posterMinistryId)),
+            )}
           {posterScope === "one" && (
             <div className="mb-3">
               <Select
