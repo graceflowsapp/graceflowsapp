@@ -11,7 +11,7 @@ import { slotsForService, sortServices } from "@/lib/scheduling";
 import type { Service } from "@/lib/types";
 import { openWhatsApp, scheduleToWhatsAppText } from "@/lib/whatsapp";
 import { toPng } from "html-to-image";
-import { CalendarDays, Copy, Download, ImageIcon, MessageCircle } from "lucide-react";
+import { CalendarCheck, CalendarDays, CalendarRange, Copy, Download, ImageIcon, MessageCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 export function ExportModal({
@@ -108,24 +108,22 @@ export function ExportModal({
     return toPng(node, { width: POSTER_W, height: node.offsetHeight, pixelRatio: 1, cacheBust: true });
   };
 
-  const chips = <K extends string>(items: [K, string][], value: K, set: (k: K) => void) => (
-    <div
-      className="mb-3 rounded-xl border border-line bg-surface p-1"
-      style={{ display: "grid", gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
-    >
-      {items.map(([k, label]) => (
-        <button
-          key={k}
-          onClick={() => set(k)}
-          aria-pressed={value === k}
-          className={cn(
-            "min-h-9 rounded-lg px-2 text-[length:calc(13px*var(--fs))] font-medium leading-tight transition-colors",
-            value === k ? "bg-brand text-white shadow-sm" : "text-ink-soft hover:text-ink",
-          )}
-        >
-          {label}
-        </button>
-      ))}
+  // the period choice is one "Periode" dropdown; the month list or the Dari/Sampai fields appear under it
+  const periodMeta: Record<string, { icon: React.ReactNode; hint: string }> = {
+    day: { icon: <CalendarCheck size={17} />, hint: formatDateLong(selected) },
+    one: { icon: <CalendarCheck size={17} />, hint: tr("Poster satu ibadah dengan foto besar") },
+    month: { icon: <CalendarDays size={17} />, hint: tr("Semua ibadah dalam satu bulan") },
+    range: { icon: <CalendarRange size={17} />, hint: tr("Pilih tanggal awal dan akhir") },
+  };
+  const periodSelect = <K extends string>(items: [K, string][], value: K, set: (k: K) => void) => (
+    <div className="mb-3">
+      <span className="block text-xs font-medium text-ink-soft mb-1">{tr("Periode")}</span>
+      <Select
+        value={value}
+        ariaLabel={tr("Periode")}
+        onChange={set}
+        options={items.map(([k, label]) => ({ value: k, label, description: periodMeta[k].hint, icon: periodMeta[k].icon }))}
+      />
     </div>
   );
   const periodPicker = (k: "month" | "range", count: number, pool: Service[]) =>
@@ -188,11 +186,11 @@ export function ExportModal({
 
       {tab === "text" ? (
         <>
-          {chips<typeof scope>(
+          {periodSelect<typeof scope>(
             [
               ...(dayServices.length ? ([["day", tr("Tanggal terpilih")]] as [typeof scope, string][]) : []),
               ["month", tr("Bulan")],
-              ["range", tr("Rentang")],
+              ["range", tr("Rentang tanggal")],
             ],
             scope,
             setScope,
@@ -235,11 +233,11 @@ export function ExportModal({
               />
             </div>
           )}
-          {chips<typeof posterScope>(
+          {periodSelect<typeof posterScope>(
             [
               ["one", tr("Satu ibadah")],
               ["month", tr("Bulan")],
-              ["range", tr("Rentang")],
+              ["range", tr("Rentang tanggal")],
             ],
             posterScope,
             setPosterScope,
