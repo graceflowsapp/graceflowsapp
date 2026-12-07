@@ -48,7 +48,16 @@ async function subId(uid: string, endpoint: string) {
 
 async function currentSubscription(create: boolean) {
   const reg = await navigator.serviceWorker.ready;
-  const existing = await reg.pushManager.getSubscription();
+  let existing = await reg.pushManager.getSubscription();
+  // a subscription made with a different server key (an older setup) can't receive our pushes: replace it
+  if (existing && create) {
+    const key = existing.options?.applicationServerKey;
+    const ours = keyBytes(VAPID_PUBLIC_KEY);
+    if (key && !new Uint8Array(key).every((b, i) => b === ours[i])) {
+      await existing.unsubscribe().catch(() => undefined);
+      existing = null;
+    }
+  }
   if (existing || !create) return existing;
   return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) });
 }
@@ -57,7 +66,7 @@ async function saveSubscription(sub: PushSubscription) {
   const uid = firebaseAuth().currentUser?.uid;
   if (!uid) return;
   const j = sub.toJSON();
-  await setDoc(doc(firestore(), `${churchPath("notifications").replace(/\/notifications$/, "")}/pushSubs/${await subId(uid, sub.endpoint)}`), {
+  await setDoc(doc(firestore(), await subPath(uid, sub.endpoint)), {
     userId: uid,
     endpoint: sub.endpoint,
     p256dh: j.keys?.p256dh ?? "",
@@ -81,11 +90,25 @@ export async function enablePush(): Promise<PushState> {
   return "on";
 }
 
-/** Stop pushes to this device for the active church (and forget the device). */
+/**
+ * Stop pushes to this device: remove its address from the church so nothing is sent here.
+ * The browser subscription itself is KEPT, so turning it back on reuses the same address; destroying and
+ * immediately re-creating it (unsubscribe + subscribe) left some Android phones receiving nothing afterwards.
+ */
 export async function disablePush(): Promise<PushState> {
-  await forgetDevice();
   localStorage.setItem(FLAG, "off"); // turned off on purpose: the app won't ask again
+  try {
+    const uid = firebaseAuth().currentUser?.uid;
+    const sub = await currentSubscription(false);
+    if (uid && sub) await deleteDoc(doc(firestore(), await subPath(uid, sub.endpoint)));
+  } catch (e) {
+    console.warn("push off failed", e);
+  }
   return pushState();
+}
+
+async function subPath(uid: string, endpoint: string) {
+  return `${churchPath("notifications").replace(/\/notifications$/, "")}/pushSubs/${await subId(uid, endpoint)}`;
 }
 
 /** True when the person switched phone notifications off themself in Profil (then the app doesn't ask). */
@@ -104,9 +127,7 @@ export async function forgetDevice() {
     const uid = firebaseAuth().currentUser?.uid;
     const sub = "serviceWorker" in navigator ? await currentSubscription(false) : null;
     if (uid && sub) {
-      await deleteDoc(doc(firestore(), `${churchPath("notifications").replace(/\/notifications$/, "")}/pushSubs/${await subId(uid, sub.endpoint)}`)).catch(
-        () => undefined,
-      );
+      await deleteDoc(doc(firestore(), await subPath(uid, sub.endpoint))).catch(() => undefined);
       await sub.unsubscribe();
     }
   } catch {

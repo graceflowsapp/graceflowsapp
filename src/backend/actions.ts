@@ -135,6 +135,13 @@ export async function markNotificationsRead(ids: string[]) {
   await Promise.all(ids.map((id) => store.update("notifications", id, { read: true })));
 }
 
+/** Profil → "Kirim notifikasi tes": a notification to myself, which also goes to my phone(s). */
+export async function sendTestNotification() {
+  const uid = isFirebaseConfigured ? firebaseAuth().currentUser?.uid : undefined;
+  if (!uid) return;
+  await notify(uid, nm("Notifikasi tes 🔔"), nm("Kalau ini muncul di HP-mu, notifikasi GraceFlow sudah berfungsi."), "/profil");
+}
+
 /** Remove notifications from my list (the bell). Only the recipient may delete them (firestore.rules). */
 export async function dismissNotifications(ids: string[]) {
   await Promise.all(ids.map((id) => store.remove("notifications", id)));

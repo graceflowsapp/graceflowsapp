@@ -14,7 +14,7 @@ import { Avatar, Badge, Button, Card, Field, Modal, SectionTitle, Toggle, cn, in
 import { disablePush, enablePush, pushState, type PushState } from "@/backend/push";
 import { TEXT_SIZES, loadTheme } from "@/lib/theme";
 import { LANGS, getLang } from "@/lib/i18n";
-import { updateProfile } from "@/backend/actions";
+import { sendTestNotification, updateProfile } from "@/backend/actions";
 import { uploadProfilePhoto } from "@/backend/upload";
 import { formatDateShort } from "@/lib/dates";
 import { isAvailableNow, rolesFor, statsFor } from "@/lib/scheduling";
@@ -305,9 +305,30 @@ function PushRow() {
       <span className="flex-1 min-w-0">
         <span className="block font-semibold">{tr("Notifikasi di HP")}</span>
         <span className="block text-[length:calc(13px*var(--fs))] text-ink-soft">{tr(PUSH_HINT[state])}</span>
+        {state === "on" && (
+          <button
+            type="button"
+            disabled={busy}
+            className="mt-1 text-[length:calc(13px*var(--fs))] font-semibold text-brand hover:underline disabled:opacity-50"
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await enablePush(); // make sure this phone's address is registered before testing
+                await sendTestNotification();
+                toast(tr("Notifikasi tes dikirim — tunggu beberapa detik"));
+              } catch (e) {
+                toast(tr("Gagal: {message}", { message: (e as Error).message }));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {tr("Kirim notifikasi tes")}
+          </button>
+        )}
       </span>
       {can && (
-        <span className={cn(busy && "opacity-50 pointer-events-none")}>
+        <span className={cn("self-start mt-2", busy && "opacity-50 pointer-events-none")}>
           <Toggle checked={state === "on"} onChange={toggle} label={tr("Notifikasi di HP")} />
         </span>
       )}
