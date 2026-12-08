@@ -1,5 +1,5 @@
 /* GraceFlow service worker — app-shell caching so the PWA opens offline. */
-const VERSION = "graceflow-v8";
+const VERSION = "graceflow-v9";
 const SHELL = ["/", "/jadwal", "/profil", "/login", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -71,6 +71,11 @@ self.addEventListener("push", (event) => {
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
       tag: d.tag || undefined,
+      // a new notification with the same tag (e.g. tomorrow's reminder) rings and pops up again instead of
+      // silently replacing the old one (renotify is only allowed together with a tag)
+      renotify: !!d.tag,
+      // stays on screen until tapped or swiped (desktop Chrome/Edge; Android keeps it in the list anyway)
+      requireInteraction: true,
       // sound + vibration: Android shows a pop-up ("heads-up") only for notifications that alert, not silent ones
       silent: false,
       vibrate: [200, 100, 200],

@@ -161,7 +161,7 @@ export async function remindChurch(env: RemindEnv, churchId: string, onlyUsers?:
     );
     const sub: PushSubscription = { endpoint: str(s, "endpoint"), expirationTime: null, keys: { p256dh: str(s, "p256dh"), auth: str(s, "auth") } };
     try {
-      const r = await fetch(sub.endpoint, await buildPushPayload({ data, options: { ttl: 6 * 3600, urgency: "normal" } }, sub, vapid));
+      const r = await fetch(sub.endpoint, await buildPushPayload({ data, options: { ttl: 6 * 3600, urgency: "high" } }, sub, vapid));
       return r.ok ? 1 : 0;
     } catch {
       return 0;
