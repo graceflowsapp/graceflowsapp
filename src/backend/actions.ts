@@ -46,12 +46,31 @@ export async function assignSlot(params: {
   if (userId === null) {
     await store.remove("assignments", id);
   } else {
-    const a: Assignment = { id, serviceId: service.id, ministryId, position, userId, status: "pending", subRequest: null, groupId: groupId ?? null, updatedAt: nowISO() };
+    const a: Assignment = {
+      id,
+      serviceId: service.id,
+      ministryId,
+      position,
+      userId,
+      status: "pending",
+      subRequest: null,
+      groupId: groupId ?? null,
+      updatedAt: nowISO(),
+    };
     await store.set("assignments", id, a);
   }
   const when = `${service.title} · ${formatDateShort(service.date)} ${service.time}`;
   if (userId && userId !== previousUserId) {
-    await notify(userId, nm("Tugas pelayanan baru"), nm("Kamu dijadwalkan sebagai {position} di {when}{p}. Mohon konfirmasi kehadiran.", { position, when, p: replacing ? tr(" (menggantikan {replacing})", { replacing }) : "" }), "/");
+    await notify(
+      userId,
+      nm("Tugas pelayanan baru"),
+      nm("Kamu dijadwalkan sebagai {position} di {when}{p}. Mohon konfirmasi kehadiran.", {
+        position,
+        when,
+        p: replacing ? tr(" (menggantikan {replacing})", { replacing }) : "",
+      }),
+      "/",
+    );
   }
   if (previousUserId && previousUserId !== userId) {
     await notify(previousUserId, nm("Jadwal diperbarui"), nm("Kamu tidak lagi bertugas sebagai {position} di {when}.", { position, when }), "/jadwal");
@@ -63,14 +82,19 @@ export async function saveAssignments(items: Assignment[]) {
   const perUser = new Map<string, number>();
   for (const a of items) if (a.userId) perUser.set(a.userId, (perUser.get(a.userId) ?? 0) + 1);
   await Promise.all(
-    [...perUser.entries()].map(([uid, n]) =>
-      notify(uid, nm("Jadwal pelayanan baru"), nm("Kamu mendapat {n} tugas baru. Cek tab Jadwal.", { n }), "/jadwal"),
-    ),
+    [...perUser.entries()].map(([uid, n]) => notify(uid, nm("Jadwal pelayanan baru"), nm("Kamu mendapat {n} tugas baru. Cek tab Jadwal.", { n }), "/jadwal")),
   );
 }
 
+/**
+ * Who hears about confirmations, declines, substitutes and swaps in one komisi: its coordinators only.
+ * Superadmins only get their own schedule notifications, unless the komisi has no coordinator yet
+ * (then someone still has to find a replacement, so the superadmins are told).
+ */
 function coordinatorsOf(ministryId: string, users: UserProfile[]) {
-  return users.filter((u) => u.active !== false && (u.role === "superadmin" || (u.role === "coordinator" && u.coordinatorOf.includes(ministryId))));
+  const active = users.filter((u) => u.active !== false);
+  const coords = active.filter((u) => u.role === "coordinator" && u.coordinatorOf.includes(ministryId));
+  return coords.length ? coords : active.filter((u) => u.role === "superadmin");
 }
 
 /** Link that opens Atur Jadwal on the service's date and ministry. */
@@ -104,11 +128,21 @@ export async function respondAttendance(params: {
   await Promise.all(
     coords.map((c) =>
       status === "confirmed"
-        ? notify(c.id, nm("✅ {name} hadir", { name: me.name }), nm("Konfirmasi hadir sebagai {position} di {when}.", { position: a.position, when }), "/koordinator")
+        ? notify(
+            c.id,
+            nm("✅ {name} hadir", { name: me.name }),
+            nm("Konfirmasi hadir sebagai {position} di {when}.", { position: a.position, when }),
+            "/koordinator",
+          )
         : notify(
             c.id,
             nm("❌ {name} berhalangan", { name: me.name }),
-            nm("{name} dikeluarkan dari {position} di {when}. Alasan: {p}. Pilih pengganti yang tersedia di Atur Jadwal.", { name: me.name, position: a.position, when, p: reason || "-" }),
+            nm("{name} dikeluarkan dari {position} di {when}. Alasan: {p}. Pilih pengganti yang tersedia di Atur Jadwal.", {
+              name: me.name,
+              position: a.position,
+              when,
+              p: reason || "-",
+            }),
             scheduleLink(service, a.ministryId),
           ),
     ),
@@ -120,10 +154,24 @@ export async function takeSubstitute(a: Assignment, me: UserProfile, service: Se
   await store.update("assignments", a.id, { userId: me.id, status: "confirmed", respondedAt: nowISO(), subRequest: null, updatedAt: nowISO() });
   const when = `${formatDateShort(service.date)} ${service.time}`;
   if (previous) {
-    await notify(previous, nm("Pengganti ditemukan 🙌"), nm("{name} akan menggantikanmu sebagai {position} ({when}).", { name: me.name, position: a.position, when }), "/jadwal");
+    await notify(
+      previous,
+      nm("Pengganti ditemukan 🙌"),
+      nm("{name} akan menggantikanmu sebagai {position} ({when}).", { name: me.name, position: a.position, when }),
+      "/jadwal",
+    );
   }
   await Promise.all(
-    coordinatorsOf(a.ministryId, users).map((c) => notify(c.id, nm("Pengganti ditemukan"), nm("{name} menggantikan sebagai {position} ({when}).", { name: me.name, position: a.position, when }), "/koordinator")),
+    coordinatorsOf(a.ministryId, users)
+      .filter((c) => c.id !== me.id)
+      .map((c) =>
+        notify(
+          c.id,
+          nm("Pengganti ditemukan"),
+          nm("{name} menggantikan sebagai {position} ({when}).", { name: me.name, position: a.position, when }),
+          "/koordinator",
+        ),
+      ),
   );
 }
 
@@ -161,7 +209,12 @@ export async function requestSwap(params: { a: Assignment; me: UserProfile; to: 
   await notify(
     to.id,
     nm("🔁 Permintaan tukar jadwal"),
-    nm("{name} berhalangan ({p}) dan meminta kamu menggantikan sebagai {position} di {p2}. Terima atau tolak di Beranda.", { name: me.name, p: reason || "-", position: a.position, p2: whenOf(service) }),
+    nm("{name} berhalangan ({p}) dan meminta kamu menggantikan sebagai {position} di {p2}. Terima atau tolak di Beranda.", {
+      name: me.name,
+      p: reason || "-",
+      position: a.position,
+      p2: whenOf(service),
+    }),
     "/",
   );
 }
@@ -169,7 +222,13 @@ export async function requestSwap(params: { a: Assignment; me: UserProfile; to: 
 export async function cancelSwap(a: Assignment) {
   const to = a.swapRequest?.to;
   await store.update("assignments", a.id, { swapRequest: null, updatedAt: nowISO() });
-  if (to) await notify(to, nm("Permintaan tukar dibatalkan"), nm("Permintaan untuk menggantikan sebagai {position} sudah dibatalkan.", { position: a.position }), "/");
+  if (to)
+    await notify(
+      to,
+      nm("Permintaan tukar dibatalkan"),
+      nm("Permintaan untuk menggantikan sebagai {position} sudah dibatalkan.", { position: a.position }),
+      "/",
+    );
 }
 
 /** The asked person accepts: they take the slot (confirmed); the requester and coordinators are told. */
@@ -184,11 +243,24 @@ export async function acceptSwap(a: Assignment, me: UserProfile, service: Servic
     updatedAt: nowISO(),
   });
   const fromName = users.find((u) => u.id === from)?.name ?? tr("Pelayan");
-  if (from) await notify(from, nm("Tukar jadwal diterima 🙌"), nm("{name} menggantikanmu sebagai {position} di {p}.", { name: me.name, position: a.position, p: whenOf(service) }), "/jadwal");
+  if (from)
+    await notify(
+      from,
+      nm("Tukar jadwal diterima 🙌"),
+      nm("{name} menggantikanmu sebagai {position} di {p}.", { name: me.name, position: a.position, p: whenOf(service) }),
+      "/jadwal",
+    );
   await Promise.all(
     coordinatorsOf(a.ministryId, users)
       .filter((c) => c.id !== me.id)
-      .map((c) => notify(c.id, nm("🔁 Tukar jadwal"), nm("{name} menggantikan {fromName} sebagai {position} di {p}.", { name: me.name, fromName, position: a.position, p: whenOf(service) }), scheduleLink(service, a.ministryId))),
+      .map((c) =>
+        notify(
+          c.id,
+          nm("🔁 Tukar jadwal"),
+          nm("{name} menggantikan {fromName} sebagai {position} di {p}.", { name: me.name, fromName, position: a.position, p: whenOf(service) }),
+          scheduleLink(service, a.ministryId),
+        ),
+      ),
   );
 }
 
@@ -197,7 +269,12 @@ export async function rejectSwap(a: Assignment, me: UserProfile, service: Servic
   const from = a.swapRequest?.from;
   await store.update("assignments", a.id, { swapRequest: null, updatedAt: nowISO() });
   if (from) {
-    await notify(from, nm("Tukar jadwal ditolak"), nm("{name} tidak bisa menggantikan sebagai {position} di {p}. Pilih pengganti lain.", { name: me.name, position: a.position, p: whenOf(service) }), "/jadwal");
+    await notify(
+      from,
+      nm("Tukar jadwal ditolak"),
+      nm("{name} tidak bisa menggantikan sebagai {position} di {p}. Pilih pengganti lain.", { name: me.name, position: a.position, p: whenOf(service) }),
+      "/jadwal",
+    );
   }
 }
 
@@ -210,7 +287,12 @@ export async function saveGroups(ministryId: string, groups: MinistryGroup[]) {
 export async function addToMinistry(user: UserProfile, ministry: Ministry) {
   if (user.ministries.includes(ministry.id)) return;
   await store.update("users", user.id, { ministries: [...user.ministries, ministry.id] });
-  await notify(user.id, nm("Kamu ditambahkan ke {name}", { name: ministry.name }), nm("Koordinator menambahkanmu sebagai anggota {name}. Jadwalmu akan muncul di menu Jadwal.", { name: ministry.name }), "/jadwal");
+  await notify(
+    user.id,
+    nm("Kamu ditambahkan ke {name}", { name: ministry.name }),
+    nm("Koordinator menambahkanmu sebagai anggota {name}. Jadwalmu akan muncul di menu Jadwal.", { name: ministry.name }),
+    "/jadwal",
+  );
 }
 
 /**
