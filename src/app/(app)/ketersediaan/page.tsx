@@ -133,7 +133,8 @@ export default function AvailabilityPage() {
 
   const setGeneral = async (on: boolean) => {
     if (on) await updateProfile(me.id, { available: true, unavailableReason: "", unavailableUntil: "" });
-    else await updateProfile(me.id, { available: false, unavailableReason: me.unavailableReason || tr(SEASONS[0]) });
+    // clear the old "back on after" date: once it has passed it would make the switch jump straight back to ON
+    else await updateProfile(me.id, { available: false, unavailableReason: me.unavailableReason || tr(SEASONS[0]), unavailableUntil: "" });
   };
 
   const offDates = upcoming.filter((s) => !serviceOn(s)).length;
@@ -174,7 +175,7 @@ export default function AvailabilityPage() {
               ))}
             </div>
             <Field label={tr("Aktif kembali otomatis setelah")} hint={tr("Kosongkan jika belum tahu.")}>
-              <input type="date" className={inputCls} value={me.unavailableUntil ?? ""} onChange={(e) => updateProfile(me.id, { unavailableUntil: e.target.value })} />
+              <input type="date" min={today} className={inputCls} value={me.unavailableUntil ?? ""} onChange={(e) => updateProfile(me.id, { unavailableUntil: e.target.value })} />
             </Field>
           </div>
         )}
